@@ -1,0 +1,62 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: triple_r_delices
+      POSTGRES_USER: triple_r
+      POSTGRES_PASSWORD: triple_r_dev_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U triple_r -d triple_r_delices"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    environment:
+      DATABASE_URL: postgresql://triple_r:triple_r_dev_password@postgres:5432/triple_r_delices
+      REDIS_URL: redis://redis:6379
+      PORT: "3000"
+      BUSINESS_TIMEZONE: Africa/Porto-Novo
+      REFRESH_TOKEN_SECRET: dev-only-refresh-secret-at-least-32-chars
+      TRACKING_TOKEN_SECRET_V1: dev-only-tracking-secret-at-least-32-chars
+      IDEMPOTENCY_SCOPE_SECRET: dev-only-idempotency-secret-at-least-32-chars
+      CORS_ORIGINS: http://localhost:3000
+      LOG_LEVEL: info
+    ports:
+      - "3001:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:3000/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
+

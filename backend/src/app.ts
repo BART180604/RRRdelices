@@ -1,0 +1,51 @@
+import Fastify, { type FastifyServerOptions } from "fastify";
+import type { Env } from "./config/env.js";
+import { createLoggerOptions } from "./common/logger.js";
+import corsPlugin from "./plugins/cors.js";
+import errorHandlerPlugin from "./plugins/error-handler.js";
+import prismaPlugin from "./plugins/prisma.js";
+import rateLimitPlugin from "./plugins/rate-limit.js";
+import redisPlugin from "./plugins/redis.js";
+import healthRoutes from "./routes/health.js";
+import type { PrismaLike, RedisLike } from "./types/dependencies.js";
+
+interface Dependencies {
+  prisma: PrismaLike;
+  redis: RedisLike;
+}
+
+interface BuildAppOptions {
+  env: Env;
+  logger?: FastifyServerOptions["logger"];
+  dependencies?: Dependencies;
+  rateLimit?: {
+    max: number;
+    timeWindow: number;
+  };
+}
+
+export async function buildApp(options: BuildAppOptions) {
+  const app = Fastify({
+    logger: options.logger ?? false,
+    requestIdHeader: "x-request-id",
+  });
+
+  await app.register(errorHandlerPlugin);
+  await app.register(corsPlugin, { env: options.env });
+  await app.register(rateLimitPlugin, options.rateLimit ?? {});
+
+  if (options.dependencies) {
+    app.decorate("prisma", options.dependencies.prisma);
+    app.decorate("redis", options.dependencies.redis);
+  } else {
+    await app.register(prismaPlugin, { databaseUrl: options.env.DATABASE_URL });
+    await app.register(redisPlugin, { redisUrl: options.env.REDIS_URL });
+  }
+
+  await app.register(healthRoutes);
+  return app;
+}
+
+export function buildServerLogger(env: Env) {
+  return createLoggerOptions(env.LOG_LEVEL);
+}
