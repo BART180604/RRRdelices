@@ -18,14 +18,14 @@
 
   Élément               État                  Preuve / remarque
   --------------------- --------------------- ----------------------------------------------
-  Frontend Next.js      Absent                Aucun fichier Next.js présent
+  Frontend Next.js      Fondations présentes  Frontend Next.js non suivi, fondations visuelles améliorées
   Application Flutter   Absente               Aucun fichier Flutter présent
   Backend Fastify       Implémenté            Socle Fastify/TS, erreurs, logs, CORS, rate-limit
   PostgreSQL            Configuré             Prisma + première migration `RestaurantConfig`
   Prisma                Configuré             Schéma et migration SQL versionnée
   Redis                 Dégradé facultatif    Connexion paresseuse, healthcheck non bloquant
   Docker Compose        Vérifié               PostgreSQL, Redis et backend démarrés
-  Tests                 Vérifiés              15 tests unitaires + 3 tests d'intégration
+  Tests                 Vérifiés              Backend : 15 tests unitaires + 3 tests d'intégration ; frontend : lint/build réussis
   Git                   Initialisé            Branche `main`, aucun commit ; remote `origin` configuré (https://github.com/BART180604/RRRdelices.git), contenu distant non vérifié
   Skills                Partiellement fourni  `agents/skills/audit-site-7-regles` présent, non actif dans la session ; 8 skills externes : audit initial non revérifié sur disque
   Références            5 fichiers JPEG       `references/` : provenance, droits et usage à confirmer
@@ -127,10 +127,10 @@ Ne pas laisser une décision en attente bloquer les travaux indépendants.
     un emplacement de découverte OpenCode ; impact : aucun skill
     annoncé automatiquement ; action : valider une configuration
     explicite ou déplacer sous `.agents/skills`.
-  - **Frontend et mobile absents** --- gravité : moyenne --- aucun frontend
-    Next.js ni application Flutter n’existe ; impact : les lots 3 et 5
-    restent à développer ; action : ne pas démarrer ces lots avant la
-    validation du LOT 1.
+  - **Frontend non suivi** --- gravité : moyenne --- les fondations Next.js
+    sont présentes dans `frontend/` mais ne sont pas encore suivies par Git ;
+    impact : elles peuvent être perdues ou non synchronisées ; action :
+    valider et committer séparément avant le LOT 2.
   - **Risques structurants corrigés sur papier** --- gravité : haute si
     ignorés --- argent flottant/décimal forcé ou multi-devises
     prématuré, idempotence Redis seule ou clé sans périmètre d'acteur,

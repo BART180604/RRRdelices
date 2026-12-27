@@ -1,0 +1,306 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-cormorant), ui-serif, Georgia, serif;
+  --color-brand: #c2185b;
+}
+
+@keyframes heroFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes subtleReveal {
+  from {
+    opacity: 0.85;
+    transform: scale(1.04);
+  }
+
+  @keyframes premiumShimmer {
+    from {
+      transform: translateX(-160%) skewX(-18deg);
+    }
+    to {
+      transform: translateX(320%) skewX(-18deg);
+    }
+  }
+
+  @keyframes revealOnScroll {
+    from {
+      opacity: 0;
+      transform: translateY(22px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-hero-fade-up {
+  animation: heroFadeUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-hero-fade-up-delay-1 {
+  animation: heroFadeUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+}
+
+.animate-hero-fade-up-delay-2 {
+  animation: heroFadeUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
+}
+
+.animate-subtle-reveal {
+  animation: subtleReveal 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes ambientBubbleRise {
+  0% {
+    transform: translateY(0) translateX(0) scale(0.8);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.45;
+  }
+  50% {
+    transform: translateY(-45vh) translateX(10px) scale(1);
+  }
+  85% {
+    opacity: 0.3;
+  }
+  100% {
+    transform: translateY(-95vh) translateX(-8px) scale(1.1);
+    opacity: 0;
+  }
+}
+
+@keyframes ambientSmokeRise {
+  0% {
+    transform: translateY(0) translateX(0) scale(0.9);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.65;
+  }
+  65% {
+    transform: translateY(-42vh) translateX(22px) scale(1.25);
+    opacity: 0.45;
+  }
+  100% {
+    transform: translateY(-82vh) translateX(-14px) scale(1.5);
+    opacity: 0;
+  }
+}
+
+@keyframes ambientEmberRise {
+  0% {
+    transform: translateY(0) translateX(0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.75;
+  }
+  80% {
+    opacity: 0.35;
+  }
+  100% {
+    transform: translateY(-65vh) translateX(16px);
+    opacity: 0;
+  }
+}
+
+.ambient-bubble {
+  animation-name: ambientBubbleRise;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.ambient-smoke {
+  animation-name: ambientSmokeRise;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.ambient-ember {
+  animation-name: ambientEmberRise;
+  animation-timing-function: ease-out;
+  animation-iteration-count: infinite;
+}
+
+@keyframes ambientIceFloat {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -14px;
+  }
+}
+
+@keyframes ambientFrostSparkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.3);
+  }
+}
+
+.ambient-ice-cube {
+  animation-name: ambientIceFloat;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.ambient-frost-sparkle {
+  animation-name: ambientFrostSparkle;
+  animation-duration: 3.2s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+@keyframes petalSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes petalPulse {
+  0%,
+  100% {
+    opacity: 0.32;
+    transform: scale(0.86);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes otpSlotPop {
+  0% {
+    transform: scale(0.92);
+  }
+  60% {
+    transform: scale(1.05);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.auth-petal-ring {
+  animation: petalSpin 2.6s linear infinite;
+}
+
+.auth-petal {
+  animation: petalPulse 1.4s ease-in-out infinite;
+}
+
+.otp-slot-pop {
+  animation: otpSlotPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Accessibilité clavier : focus net et contrasté sur tous les éléments interactifs */
+:focus-visible {
+  outline: 2px solid #c2185b;
+  outline-offset: 2px;
+}
+
+/* Thème clair optionnel (Dark Mode Wipe) */
+html[data-theme='light'] body {
+  background-color: #faf7f2;
+  color: #1c1412;
+}
+
+:focus-visible {
+  outline: 3px solid #d4145a;
+  outline-offset: 3px;
+}
+
+.premium-cta {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.premium-cta::before {
+  content: "";
+  position: absolute;
+  inset: -45% auto -45% -35%;
+  z-index: 0;
+  width: 34%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.55),
+    transparent
+  );
+  transform: translateX(-160%) skewX(-18deg);
+  animation: premiumShimmer 1.1s cubic-bezier(0.22, 1, 0.36, 1) 0.35s 1 both;
+  pointer-events: none;
+}
+
+.premium-cta > * {
+  position: relative;
+  z-index: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .premium-cta:hover::before {
+    animation: premiumShimmer 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0s 1 both;
+  }
+
+  .premium-card {
+    transition:
+      transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .premium-card:hover {
+    transform: translateY(-4px);
+  }
+}
+
+@supports (animation-timeline: view()) {
+  .reveal-on-scroll {
+    animation: revealOnScroll 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-timeline: view();
+    animation-range: entry 8% cover 32%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .premium-cta::before {
+    display: none;
+  }
+
+  .reveal-on-scroll {
+    animation: none;
+  }
+}
