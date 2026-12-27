@@ -32,6 +32,7 @@ import { useFavoritesStore } from '@/store/favorites';
 import { useToastStore } from '@/store/toast';
 import { AmbientMoodEffect } from '@/components/AmbientMoodEffect';
 import { ExpandingSearchBar, triggerFlyToCart } from '@/components/ProInteractions';
+import { DishReviewsDrawer } from '@/components/DishReviewsDrawer';
 
 export default function ProductDetailPage({
   params,
@@ -258,6 +259,7 @@ export default function ProductDetailPage({
                 <Clock className="h-3.5 w-3.5" />
                 <span>~{item.prepTimeMin} min</span>
               </span>
+              <DishReviewsDrawer itemId={item.id} itemName={item.name} theme={theme} />
             </div>
 
             <h1 className="mt-4 font-serif text-4xl font-bold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.4rem]">

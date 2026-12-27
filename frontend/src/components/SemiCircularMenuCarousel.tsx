@@ -39,6 +39,7 @@ import { useToastStore } from '@/store/toast';
 import { useShowcaseStore } from '@/store/showcase';
 import { AmbientMoodEffect } from '@/components/AmbientMoodEffect';
 import { triggerFlyToCart } from '@/components/ProInteractions';
+import { DishReviewsDrawer } from '@/components/DishReviewsDrawer';
 
 const FILTER_TABS: { id: MenuHighlightTag; label: string; icon: typeof Sparkles }[] = [
   { id: 'daily', label: 'Sélection du jour', icon: Sparkles },
@@ -431,6 +432,7 @@ export function SemiCircularMenuCarousel({
                   }`}
                 />
               </button>
+              <DishReviewsDrawer itemId={item.id} itemName={item.name} theme={theme} />
             </div>
 
             <AnimatePresence mode="wait">
