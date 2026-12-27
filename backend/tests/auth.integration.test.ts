@@ -25,11 +25,11 @@ const service = new AuthService({ prisma, env, mailer });
 const staffService = new StaffService(prisma);
 
 const customerEmail = `customer-${Date.now()}@example.test`;
+const reuseEmail = `reuse-${Date.now()}@example.test`;
 const staffEmail = `staff-${Date.now()}@example.test`;
 let customerAccountId = "";
 let staffUserId = "";
 let secondStaffUserId = "";
-let activeCustomerRefreshToken = "";
 
 beforeAll(async () => {
   await prisma.$queryRawUnsafe("SELECT 1");
@@ -38,7 +38,10 @@ beforeAll(async () => {
 afterAll(async () => {
   await prisma.refreshSession.deleteMany({
     where: {
-      OR: [{ customerAccount: { email: customerEmail } }, { staffUser: { email: staffEmail } }],
+      OR: [
+        { customerAccount: { email: { in: [customerEmail, reuseEmail] } } },
+        { staffUser: { email: staffEmail } },
+      ],
     },
   });
   await prisma.staffUserRole.deleteMany({
@@ -48,7 +51,9 @@ afterAll(async () => {
       },
     },
   });
-  await prisma.customerAccount.deleteMany({ where: { email: customerEmail } });
+  await prisma.customerAccount.deleteMany({
+    where: { email: { in: [customerEmail, reuseEmail] } },
+  });
   await prisma.staffUser.deleteMany({ where: { email: staffEmail } });
   await prisma.staffUser.deleteMany({
     where: { email: `second-${staffEmail}` },
@@ -90,7 +95,6 @@ describe("customer OTP authentication", () => {
     expect(claims.sub).toBe(customerAccountId);
 
     const refreshed = await service.refreshCustomer(verified.tokens.refreshToken);
-    activeCustomerRefreshToken = refreshed.tokens.refreshToken;
     expect(refreshed.tokens.refreshToken).not.toBe(verified.tokens.refreshToken);
 
     await expect(service.refreshCustomer(verified.tokens.refreshToken)).rejects.toMatchObject({
@@ -118,12 +122,60 @@ describe("customer OTP authentication", () => {
     });
   });
 
+  it("revokes the whole refresh family when an old token is replayed", async () => {
+    await service.registerCustomer({
+      email: reuseEmail,
+      fullName: "Reuse Test",
+      password: "Password123!",
+    });
+    const code = mailer.codes.get(reuseEmail);
+    expect(code).toMatch(/^\d{6}$/);
+
+    const verified = await service.verifyCustomerOtp({
+      email: reuseEmail,
+      code: code ?? "",
+      purpose: "register",
+    });
+    const rotated = await service.refreshCustomer(verified.tokens.refreshToken);
+    expect(rotated.tokens.refreshToken).not.toBe(verified.tokens.refreshToken);
+
+    // Rejeu de l'ancien token : rejet ET révocation de toute la famille.
+    await expect(service.refreshCustomer(verified.tokens.refreshToken)).rejects.toMatchObject({
+      code: "AUTH_REFRESH_INVALID",
+      statusCode: 401,
+    });
+
+    // Le token encore "valide" de la même famille doit maintenant être refusé.
+    await expect(service.refreshCustomer(rotated.tokens.refreshToken)).rejects.toMatchObject({
+      code: "AUTH_REFRESH_INVALID",
+      statusCode: 401,
+    });
+
+    const audit = await prisma.auditLog.findFirst({
+      where: { action: "REFRESH_REUSE_DETECTED", actorCustomer: { email: reuseEmail } },
+    });
+    expect(audit).not.toBeNull();
+  });
+
   it("revokes the refresh family when the account is disabled", async () => {
+    // Token frais : le précédent a été révoqué par la détection de réutilisation
+    // du test « replayed old token » (révocation de famille maintenant persistante).
+    await service.requestCustomerLogin({
+      email: customerEmail,
+      password: "Password123!",
+    });
+    const freshCode = mailer.codes.get(customerEmail);
+    const fresh = await service.verifyCustomerOtp({
+      email: customerEmail,
+      code: freshCode ?? "",
+      purpose: "login",
+    });
+
     await prisma.customerAccount.update({
       where: { id: customerAccountId },
       data: { isActive: false },
     });
-    await expect(service.refreshCustomer(activeCustomerRefreshToken)).rejects.toMatchObject({
+    await expect(service.refreshCustomer(fresh.tokens.refreshToken)).rejects.toMatchObject({
       code: "AUTH_ACCOUNT_DISABLED",
       statusCode: 403,
     });

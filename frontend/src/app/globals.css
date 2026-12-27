@@ -229,6 +229,33 @@ html[data-theme='light'] body {
   color: #1c1412;
 }
 
+@keyframes roadDashMove {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-64px);
+  }
+}
+
+@keyframes carBounce {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.road-dash-track {
+  animation: roadDashMove 1.1s linear infinite;
+}
+
+.delivery-car-bob {
+  animation: carBounce 1.4s ease-in-out infinite;
+}
+
 :focus-visible {
   outline: 3px solid #d4145a;
   outline-offset: 3px;

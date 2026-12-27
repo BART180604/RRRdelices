@@ -8,25 +8,26 @@
 ## 1. Informations générales
 
 -   **Projet :** Triple R Délices
--   **Statut :** LOT 2 authentification OTP/JWT implémenté, en attente de revue.
--   **Lot en cours :** LOT 2 --- Authentification et permissions
--   **Dernière mise à jour :** 26 décembre 2026
+-   **Statut :** LOT 2 revu par l'agent (bug de révocation de famille corrigé, tests ajoutés) ; LOT 3 organisé dans `docs/architecture/LOT_3_TODO.md`.
+-   **Lot en cours :** LOT 3 --- Catalogue et site public (organisé, non commencé)
+-   **Dernière mise à jour :** 27 décembre 2026
 -   **Branche Git :** `lot-2-auth-otp-jwt`
--   **Commit de référence :** aucun commit existant
+-   **Commit de référence :** `f1a0021` (dernier commit de la branche)
 
 ## 2. État réel
 
   Élément               État                  Preuve / remarque
   --------------------- --------------------- ----------------------------------------------
-  Frontend Next.js      Auth OTP branchée    Parcours login/register relié au backend ; placeholders commerciaux encore présents
+  Frontend Next.js      Auth OTP branchée    Parcours login/register relié au backend ; menu encore statique (`src/data/menu.ts`) ; TanStack Query absent de `package.json`
   Application Flutter   Absente               Aucun fichier Flutter présent
   Backend Fastify       Implémenté            Socle Fastify/TS, erreurs, logs, CORS, rate-limit
-  PostgreSQL            Configuré             Prisma + première migration `RestaurantConfig`
+  PostgreSQL            Configuré             Prisma + migrations `RestaurantConfig` et auth
   Prisma                Configuré             Schéma et migration SQL versionnée
   Redis                 Dégradé facultatif    Connexion paresseuse, healthcheck non bloquant
-  Docker Compose        Vérifié               PostgreSQL, Redis et backend démarrés
-  Tests                 Vérifiés              Backend : 15 tests unitaires + 9 tests d'intégration ; frontend : lint/build réussis
-  Git                   Branche LOT 2         `lot-2-auth-otp-jwt` ; remote `origin` configuré
+  Docker Compose        Vérifié               PostgreSQL, Redis et backend démarrés (sains)
+  Tests                 Vérifiés 27/12        Backend : 15 tests unitaires + 11 tests d'intégration (sérialisés, `fileParallelism: false`) ; frontend : lint/build réussis
+  Fichier `.env` local  Créé (non committé)   Copie de `.env.example` à la racine, nécessaire à `npm run test:integration`, ignoré par Git
+  Git                   Branche LOT 2         `lot-2-auth-otp-jwt` ; 4 commits ; remote `origin` configuré
   Skills                Partiellement fourni  `agents/skills/audit-site-7-regles` présent, non actif dans la session ; 8 skills externes : audit initial non revérifié sur disque
   Références            5 fichiers JPEG       `references/` : provenance, droits et usage à confirmer
   Documentation LOT 0   Validée               LOT 0 validé par le propriétaire
@@ -40,8 +41,8 @@ Le LOT 1 est implémenté sans module métier ni endpoint métier.
   ------------------------------------------- ------------------ ----------------------
   LOT 0 --- Audit et architecture             Validé par le propriétaire
   LOT 1 --- Fondation technique               Implémenté et vérifié
-  LOT 2 --- Authentification et permissions   Implémenté, en attente de revue
-  LOT 3 --- Catalogue et site public          Non commencé       
+  LOT 2 --- Authentification et permissions   Revu (bug corrigé, tests ajoutés) ; validation propriétaire À CONFIRMER
+  LOT 3 --- Catalogue et site public          Organisé dans `docs/architecture/LOT_3_TODO.md`, non commencé
   LOT 4 --- Commandes                         Non commencé       
   LOT 5 --- Application Flutter               Non commencé       
   LOT 6 --- Opérations                        Non commencé       
@@ -150,8 +151,12 @@ Ne pas laisser une décision en attente bloquer les travaux indépendants.
 
 ## 7. Prochaine action
 
-**Action suivante :** revoir le LOT 2, puis démarrer le LOT 3 uniquement
-après validation de l'authentification.
+**Action suivante :** exécuter le LOT 3 selon `docs/architecture/LOT_3_TODO.md`
+(instruction du propriétaire de prendre en charge le lot suivant). La
+validation formelle du LOT 2 reste **À CONFIRMER** (revue effectuée :
+15 tests unitaires + 11 tests d'intégration au vert, bug de révocation de
+famille sur réutilisation du refresh corrigé) mais n'est plus bloquante,
+l'instruction du propriétaire étant prioritaire (`AGENTS.md` §1).
 
-Ne pas commencer un lot ultérieur avant d'avoir obtenu la validation
-nécessaire du LOT 2.
+L'inventaire des écrans frontend a été transmis au propriétaire pour la
+création des maquettes (l'agent ne produit pas les maquettes).

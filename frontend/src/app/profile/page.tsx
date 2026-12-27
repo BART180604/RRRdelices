@@ -16,7 +16,7 @@ import { BottomNav } from '@/components/BottomNav';
 const ACCOUNT_LINKS = [
   { label: 'Gérer mes adresses', icon: MapPin, href: '/profile' },
   { label: 'Moyens de paiement', icon: CreditCard, href: '/profile' },
-  { label: 'Mes commandes', icon: ShoppingBag, href: '/track' },
+  { label: 'Mes commandes', icon: ShoppingBag, href: '/orders' },
   { label: 'Offres & Fidélité', icon: Gift, href: '/profile' },
   { label: 'Centre d’aide', icon: HelpCircle, href: '/profile' },
 ];

@@ -421,49 +421,50 @@ export class AuthService {
     kind: "staff" | "customer",
   ): Promise<{ subjectId: string; refreshToken: string }> {
     const tokenHash = hashOpaqueToken(this.options.env.REFRESH_TOKEN_SECRET, refreshToken);
+    const prisma = this.options.prisma;
 
-    return this.options.prisma.$transaction(async (tx) => {
-      const current = await tx.refreshSession.findUnique({
-        where: { tokenHash },
-      });
-      if (
-        !current ||
-        current.revokedAt ||
-        current.expiresAt <= new Date() ||
-        (kind === "staff" ? !current.staffUserId : !current.customerAccountId)
-      ) {
-        if (current) {
-          await tx.refreshSession.updateMany({
-            where: { familyId: current.familyId },
-            data: { revokedAt: new Date() },
-          });
-          await tx.auditLog.create({
-            data: {
-              ...(current.staffUserId ? { actorStaffUserId: current.staffUserId } : {}),
-              ...(current.customerAccountId ? { actorCustomerId: current.customerAccountId } : {}),
-              action: "REFRESH_REUSE_DETECTED",
-              entityType: "RefreshSession",
-              entityId: current.id,
-            },
-          });
-        }
+    const current = await prisma.refreshSession.findUnique({ where: { tokenHash } });
+    const subjectId = current
+      ? kind === "staff"
+        ? current.staffUserId
+        : current.customerAccountId
+      : null;
+
+    // Chemins d'échec : la révocation de famille doit être committée AVANT le
+    // `throw`. Précédemment elle était exécutée dans la même transaction que le
+    // `throw` : le rollback l'annulait (réutilisation détectée mais famille
+    // finalement intacte — couvert par le test « replayed old token »).
+    if (!current || current.revokedAt || current.expiresAt <= new Date() || !subjectId) {
+      if (current) {
+        await this.revokeRefreshFamily(current, "REFRESH_REUSE_DETECTED");
+      }
+      throw new AppError("AUTH_REFRESH_INVALID", "Refresh token is invalid", 401);
+    }
+
+    const subject =
+      kind === "staff"
+        ? await prisma.staffUser.findUnique({ where: { id: subjectId } })
+        : await prisma.customerAccount.findUnique({ where: { id: subjectId } });
+    if (!subject || !subject.isActive) {
+      await this.revokeRefreshFamily(current);
+      throw new AppError("AUTH_ACCOUNT_DISABLED", "Account is disabled", 403);
+    }
+
+    return prisma.$transaction(async (tx) => {
+      // Re-vérification atomique du token sous verrou de course : si une
+      // réutilisation concurrente a révoqué la ligne entre la lecture et ici,
+      // on refuse sans tourner (la révocation est déjà committée par l'autre
+      // tentative ou interviendra au prochain essai).
+      const live = await tx.refreshSession.findUnique({ where: { tokenHash } });
+      if (!live || live.revokedAt || live.expiresAt <= new Date()) {
         throw new AppError("AUTH_REFRESH_INVALID", "Refresh token is invalid", 401);
       }
 
-      const subjectId = kind === "staff" ? current.staffUserId : current.customerAccountId;
-      if (!subjectId) {
-        throw new AppError("AUTH_REFRESH_INVALID", "Refresh token is invalid", 401);
-      }
-
-      const subject =
+      const liveSubject =
         kind === "staff"
           ? await tx.staffUser.findUnique({ where: { id: subjectId } })
           : await tx.customerAccount.findUnique({ where: { id: subjectId } });
-      if (!subject || !subject.isActive) {
-        await tx.refreshSession.updateMany({
-          where: { familyId: current.familyId },
-          data: { revokedAt: new Date() },
-        });
+      if (!liveSubject || !liveSubject.isActive) {
         throw new AppError("AUTH_ACCOUNT_DISABLED", "Account is disabled", 403);
       }
 
@@ -474,14 +475,14 @@ export class AuthService {
         data: {
           id: nextId,
           tokenHash: nextHash,
-          familyId: current.familyId,
+          familyId: live.familyId,
           staffUserId: kind === "staff" ? subjectId : null,
           customerAccountId: kind === "customer" ? subjectId : null,
           expiresAt: new Date(Date.now() + this.options.env.REFRESH_TOKEN_TTL_SECONDS * 1000),
         },
       });
       await tx.refreshSession.update({
-        where: { id: current.id },
+        where: { id: live.id },
         data: {
           revokedAt: new Date(),
           replacedById: nextId,
@@ -489,6 +490,39 @@ export class AuthService {
       });
 
       return { subjectId, refreshToken: nextRefreshToken };
+    });
+  }
+
+  /**
+   * Révoque toute une famille de refresh sessions dans une transaction dédiée
+   * qui se committe avant le `throw` appelant (une révocation faite dans la
+   * même transaction qu'une erreur est annulée par le rollback).
+   */
+  private async revokeRefreshFamily(
+    session: {
+      id: string;
+      familyId: string;
+      staffUserId: string | null;
+      customerAccountId: string | null;
+    },
+    auditAction?: string,
+  ): Promise<void> {
+    await this.options.prisma.$transaction(async (tx) => {
+      await tx.refreshSession.updateMany({
+        where: { familyId: session.familyId },
+        data: { revokedAt: new Date() },
+      });
+      if (auditAction) {
+        await tx.auditLog.create({
+          data: {
+            ...(session.staffUserId ? { actorStaffUserId: session.staffUserId } : {}),
+            ...(session.customerAccountId ? { actorCustomerId: session.customerAccountId } : {}),
+            action: auditAction,
+            entityType: "RefreshSession",
+            entityId: session.id,
+          },
+        });
+      }
     });
   }
 
