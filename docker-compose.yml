@@ -34,12 +34,23 @@ services:
       PORT: "3000"
       BUSINESS_TIMEZONE: Africa/Porto-Novo
       REFRESH_TOKEN_SECRET: dev-only-refresh-secret-at-least-32-chars
+      ACCESS_TOKEN_SECRET: dev-only-access-secret-at-least-32-chars
+      OTP_SECRET: dev-only-otp-secret-at-least-32-chars
+      SMTP_URL: smtp://localhost:1025
+      SMTP_FROM: noreply@example.test
       TRACKING_TOKEN_SECRET_V1: dev-only-tracking-secret-at-least-32-chars
       IDEMPOTENCY_SCOPE_SECRET: dev-only-idempotency-secret-at-least-32-chars
-      CORS_ORIGINS: http://localhost:3000
+      CORS_ORIGINS: http://localhost:3000,http://localhost:3001
       LOG_LEVEL: info
+      JWT_ISSUER: triple-r-delices
+      JWT_AUDIENCE: triple-r-delices-api
+      ACCESS_TOKEN_TTL_SECONDS: "900"
+      REFRESH_TOKEN_TTL_SECONDS: "2592000"
+      OTP_TTL_SECONDS: "300"
+      OTP_MAX_ATTEMPTS: "5"
+      NODE_ENV: production
     ports:
-      - "3001:3000"
+      - "3002:3000"
     depends_on:
       postgres:
         condition: service_healthy

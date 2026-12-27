@@ -16,3 +16,144 @@ model RestaurantConfig {
   @@map("restaurant_config")
 }
 
+model StaffUser {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  fullName     String   @map("full_name")
+  passwordHash String   @map("password_hash")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  staffRoles     StaffUserRole[]
+  refreshSessions RefreshSession[]
+  auditLogs       AuditLog[]
+
+  @@map("staff_user")
+}
+
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique
+  name        String
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  permissions RolePermission[]
+  staffRoles  StaffUserRole[]
+
+  @@map("role")
+}
+
+model Permission {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique
+  description String
+
+  roles RolePermission[]
+
+  @@map("permission")
+}
+
+model RolePermission {
+  roleId       String @map("role_id") @db.Uuid
+  permissionId String @map("permission_id") @db.Uuid
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+
+  @@id([roleId, permissionId])
+  @@map("role_permission")
+}
+
+model StaffUserRole {
+  staffUserId String   @map("staff_user_id") @db.Uuid
+  roleId      String   @map("role_id") @db.Uuid
+  assignedAt  DateTime @default(now()) @map("assigned_at") @db.Timestamptz(6)
+
+  staffUser StaffUser @relation(fields: [staffUserId], references: [id], onDelete: Restrict)
+  role      Role      @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@id([staffUserId, roleId])
+  @@index([roleId, staffUserId])
+  @@map("staff_user_role")
+}
+
+model CustomerAccount {
+  id             String    @id @default(uuid()) @db.Uuid
+  email          String    @unique
+  fullName       String    @map("full_name")
+  passwordHash   String    @map("password_hash")
+  phone          String?   @unique
+  isActive       Boolean   @default(false) @map("is_active")
+  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  otpChallenges   OtpChallenge[]
+  refreshSessions RefreshSession[]
+  auditLogs       AuditLog[]
+
+  @@map("customer_account")
+}
+
+model OtpChallenge {
+  id                String    @id @default(uuid()) @db.Uuid
+  customerAccountId String?   @map("customer_account_id") @db.Uuid
+  email             String
+  purpose           String
+  codeHash          String    @map("code_hash")
+  attemptCount      Int       @default(0) @map("attempt_count")
+  expiresAt         DateTime  @map("expires_at") @db.Timestamptz(6)
+  consumedAt        DateTime? @map("consumed_at") @db.Timestamptz(6)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  customerAccount CustomerAccount? @relation(fields: [customerAccountId], references: [id], onDelete: Cascade)
+
+  @@index([email, purpose, createdAt])
+  @@index([expiresAt])
+  @@map("otp_challenge")
+}
+
+model RefreshSession {
+  id                String    @id @default(uuid()) @db.Uuid
+  tokenHash         String    @unique @map("token_hash")
+  familyId          String    @map("family_id") @db.Uuid
+  staffUserId       String?   @map("staff_user_id") @db.Uuid
+  customerAccountId String?   @map("customer_account_id") @db.Uuid
+  replacedById      String?   @unique @map("replaced_by_id") @db.Uuid
+  expiresAt         DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt         DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  staffUser       StaffUser?       @relation(fields: [staffUserId], references: [id], onDelete: Restrict)
+  customerAccount CustomerAccount? @relation(fields: [customerAccountId], references: [id], onDelete: Restrict)
+  replacedBy      RefreshSession?  @relation("RefreshSessionReplacement", fields: [replacedById], references: [id], onDelete: SetNull)
+  replaces        RefreshSession?  @relation("RefreshSessionReplacement")
+
+  @@index([familyId])
+  @@index([staffUserId])
+  @@index([customerAccountId])
+  @@index([expiresAt])
+  @@map("refresh_session")
+}
+
+model AuditLog {
+  id                String   @id @default(uuid()) @db.Uuid
+  actorStaffUserId  String?  @map("actor_staff_user_id") @db.Uuid
+  actorCustomerId   String?  @map("actor_customer_id") @db.Uuid
+  action            String
+  entityType        String   @map("entity_type")
+  entityId          String   @map("entity_id")
+  beforeSnapshot    Json?    @map("before_snapshot")
+  afterSnapshot     Json?    @map("after_snapshot")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  actorStaffUser  StaffUser?       @relation(fields: [actorStaffUserId], references: [id], onDelete: SetNull)
+  actorCustomer   CustomerAccount? @relation(fields: [actorCustomerId], references: [id], onDelete: SetNull)
+
+  @@index([action, createdAt])
+  @@index([entityType, entityId])
+  @@map("audit_log")
+}
+

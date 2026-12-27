@@ -1,4 +1,5 @@
 import Fastify, { type FastifyServerOptions } from "fastify";
+import cookie from "@fastify/cookie";
 import type { Env } from "./config/env.js";
 import { createLoggerOptions } from "./common/logger.js";
 import corsPlugin from "./plugins/cors.js";
@@ -6,6 +7,7 @@ import errorHandlerPlugin from "./plugins/error-handler.js";
 import prismaPlugin from "./plugins/prisma.js";
 import rateLimitPlugin from "./plugins/rate-limit.js";
 import redisPlugin from "./plugins/redis.js";
+import authPlugin from "./plugins/auth.js";
 import healthRoutes from "./routes/health.js";
 import type { PrismaLike, RedisLike } from "./types/dependencies.js";
 
@@ -31,7 +33,9 @@ export async function buildApp(options: BuildAppOptions) {
   });
 
   await app.register(errorHandlerPlugin);
+  await app.register(cookie);
   await app.register(corsPlugin, { env: options.env });
+  await app.register(authPlugin, { env: options.env });
   await app.register(rateLimitPlugin, options.rateLimit ?? {});
 
   if (options.dependencies) {

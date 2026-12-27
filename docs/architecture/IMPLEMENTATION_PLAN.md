@@ -1,6 +1,6 @@
 # PLAN D'IMPLÉMENTATION — Triple R Délices (LOT 0, revue technique finale)
 
-> Statut : **LOT 0 validé par le propriétaire ; LOT 1 implémenté sur la branche `lot-1-fondation`**.  
+> Statut : **LOT 0 validé ; LOT 1 implémenté ; LOT 2 authentification OTP/JWT implémenté sur `lot-2-auth-otp-jwt`**.
 > Date : 26 décembre 2026 (revue technique finale du LOT 0).  
 > Règle : un lot = livrable vérifiable. Pas de lot suivant sans critères du lot courant satisfaits.  
 > Cohérent avec `ARCHITECTURE.md`, `DATA_MODEL.md`, `API_CONTRACTS.md`, `FRONTEND_SKILLS_AUDIT.md`, `LOT_0_CORRECTIONS.md`.
@@ -51,6 +51,7 @@
 
 ## LOT 2 — Authentification & permissions (sessions et RBAC corrigés)
 **Objectif** : accès staff sécurisé, sessions à intégrité référentielle réelle.
+- **Statut** : implémenté pour revue ; SMTP réel à tester.
 - **Tâches**
   1. Modèle : `StaffUser`, `Role`, `Permission`, `RolePermission`, `StaffUserRole`, **`RefreshSession` avec `staff_user_id` et `customer_account_id` nullables + `CHECK` SQL d'exclusivité** en migration personnalisée (jamais `subject_type`/`subject_id` sans FK) ; `replaced_by_id` auto-référence, `family_id` indexé, `UNIQUE(token_hash)`, `revoked_at`.
   2. **Index RBAC justifiés** : PK `(staff_user_id, role_id)` sur `StaffUserRole` et PK `(role_id, permission_id)` sur `RolePermission` pour le chemin chaud ; index `(role_id, staff_user_id)` sur `StaffUserRole` pour la garde dernier OWNER ; **pas d'index inverse sur `RolePermission` en v1**.

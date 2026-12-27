@@ -23,6 +23,12 @@ import {
   Moon,
 } from 'lucide-react';
 import { OtpSlotInput } from '@/components/OtpSlotInput';
+import {
+  ApiError,
+  registerCustomer,
+  requestCustomerLogin,
+  verifyCustomerOtp,
+} from '@/lib/auth-api';
 import { SendingLoader } from '@/components/SendingLoader';
 
 type AuthStep =
@@ -158,7 +164,7 @@ export function AuthExperience({ initialMode = 'login' }: AuthExperienceProps) {
     setError(null);
   }
 
-  function handleSubmitForm(e: React.FormEvent) {
+  async function handleSubmitForm(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
 
@@ -170,8 +176,8 @@ export function AuthExperience({ initialMode = 'login' }: AuthExperienceProps) {
       setError('Veuillez saisir une adresse e-mail valide.');
       return;
     }
-    if (password.length < 6) {
-      setError('Votre mot de passe doit contenir au moins 6 caractères.');
+    if (password.length < 8) {
+      setError('Votre mot de passe doit contenir au moins 8 caractères.');
       return;
     }
     if (mode === 'register' && !consentAccepted) {
@@ -180,14 +186,27 @@ export function AuthExperience({ initialMode = 'login' }: AuthExperienceProps) {
     }
 
     goToStep('sending', 1);
-    window.setTimeout(() => {
+    try {
+      if (mode === 'register') {
+        await registerCustomer({
+          email,
+          fullName,
+          password,
+          ...(phone ? { phone } : {}),
+        });
+      } else {
+        await requestCustomerLogin({ email, password });
+      }
       setOtp('');
       setResendLeft(RESEND_SECONDS);
       goToStep('otp', 1);
-    }, 1500);
+    } catch (error) {
+      setError(apiErrorMessage(error));
+      goToStep('form', -1);
+    }
   }
 
-  function handleVerifyOtp(e: React.FormEvent) {
+  async function handleVerifyOtp(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     if (otp.replace(/\D/g, '').length !== 6) {
@@ -195,20 +214,41 @@ export function AuthExperience({ initialMode = 'login' }: AuthExperienceProps) {
       return;
     }
     goToStep('checking', 1);
-    window.setTimeout(() => {
+    try {
+      await verifyCustomerOtp({
+        email,
+        code: otp.replace(/\D/g, ''),
+        purpose: mode,
+      });
       goToStep('success', 1);
-    }, 1500);
+    } catch (error) {
+      setError(apiErrorMessage(error));
+      goToStep('otp', -1);
+    }
   }
 
-  function handleResend() {
+  async function handleResend() {
     if (resendLeft > 0) return;
     setError(null);
     goToStep('sending', 1);
-    window.setTimeout(() => {
+    try {
+      if (mode === 'register') {
+        await registerCustomer({
+          email,
+          fullName,
+          password,
+          ...(phone ? { phone } : {}),
+        });
+      } else {
+        await requestCustomerLogin({ email, password });
+      }
       setOtp('');
       setResendLeft(RESEND_SECONDS);
       goToStep('otp', 1);
-    }, 1200);
+    } catch (error) {
+      setError(apiErrorMessage(error));
+      goToStep('form', -1);
+    }
   }
 
   const activeStepperIdx = getStepperIndex(step);
@@ -680,26 +720,6 @@ export function AuthExperience({ initialMode = 'login' }: AuthExperienceProps) {
                           >
                             Mot de passe
                           </label>
-                          {mode === 'login' && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (!email.trim()) {
-                                  setError('Entrez d’abord votre adresse e-mail.');
-                                  return;
-                                }
-                                setError(null);
-                                goToStep('sending', 1);
-                                window.setTimeout(() => {
-                                  setResendLeft(RESEND_SECONDS);
-                                  goToStep('otp', 1);
-                                }, 1300);
-                              }}
-                              className="text-xs font-semibold text-[#E91E63] hover:underline"
-                            >
-                              Mot de passe oublié ?
-                            </button>
-                          )}
                         </div>
                         <div className="flex items-center gap-3 rounded-2xl border border-neutral-200 bg-[#FAF7F2] px-4 py-3.5 transition focus-within:border-[#E91E63] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#E91E63]/10">
                           <Lock className="h-4 w-4 shrink-0 text-neutral-400" />
@@ -913,8 +933,8 @@ export function AuthExperience({ initialMode = 'login' }: AuthExperienceProps) {
                     {mode === 'login' ? 'Bienvenue !' : 'Compte prêt (démo)'}
                   </h2>
                   <p className="mt-3 max-w-sm text-sm leading-relaxed text-neutral-600">
-                    Parcours d’interface validé pour{' '}
-                    <span className="font-semibold text-[#1C1412]">{email}</span>. Le branchement réel Argon2id / JWT / OTP backend arrivera au LOT 2.
+                    Connexion sécurisée validée pour{' '}
+                    <span className="font-semibold text-[#1C1412]">{email}</span>.
                   </p>
                   <div className="mt-8 flex w-full flex-col gap-3">
                     <Link
@@ -938,4 +958,20 @@ export function AuthExperience({ initialMode = 'login' }: AuthExperienceProps) {
       </div>
     </MotionConfig>
   );
+}
+
+function apiErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.code === 'AUTH_INVALID_CREDENTIALS') {
+      return 'Adresse e-mail ou mot de passe incorrect.';
+    }
+    if (error.code === 'OTP_INVALID') {
+      return 'Code invalide ou expiré. Demandez un nouveau code.';
+    }
+    if (error.code === 'CONFLICT') {
+      return 'Un compte existe déjà avec cette adresse e-mail.';
+    }
+    return error.message;
+  }
+  return 'Le serveur est indisponible. Réessayez dans un instant.';
 }

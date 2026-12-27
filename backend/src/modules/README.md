@@ -9,4 +9,3 @@ Les modules métier seront ajoutés uniquement dans les lots concernés :
 - `orders` au LOT 4
 - `payments`, `deliveries` et `waste` au LOT 6
 - `loyalty` au LOT 7
-

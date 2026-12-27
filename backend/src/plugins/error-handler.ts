@@ -1,5 +1,6 @@
 import type { FastifyError, FastifyPluginAsync } from "fastify";
 import fp from "fastify-plugin";
+import { ZodError } from "zod";
 import { AppError } from "../common/errors.js";
 
 const errorHandlerPlugin: FastifyPluginAsync = async (app) => {
@@ -23,6 +24,16 @@ const errorHandlerPlugin: FastifyPluginAsync = async (app) => {
       }
 
       return reply.code(error.statusCode).send(body);
+    }
+
+    if (error instanceof ZodError) {
+      return reply.code(400).send({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "The request is invalid",
+          details: { issues: error.issues },
+        },
+      });
     }
 
     if (error.validation) {

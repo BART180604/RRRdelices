@@ -8,25 +8,25 @@
 ## 1. Informations générales
 
 -   **Projet :** Triple R Délices
--   **Statut :** LOT 0 validé par le propriétaire. LOT 1 implémenté et vérifié sur la branche `lot-1-fondation`, en attente de revue.
--   **Lot en cours :** LOT 1 --- Fondation technique
+-   **Statut :** LOT 2 authentification OTP/JWT implémenté, en attente de revue.
+-   **Lot en cours :** LOT 2 --- Authentification et permissions
 -   **Dernière mise à jour :** 26 décembre 2026
--   **Branche Git :** `lot-1-fondation`
+-   **Branche Git :** `lot-2-auth-otp-jwt`
 -   **Commit de référence :** aucun commit existant
 
 ## 2. État réel
 
   Élément               État                  Preuve / remarque
   --------------------- --------------------- ----------------------------------------------
-  Frontend Next.js      Fondations présentes  Frontend Next.js non suivi, fondations visuelles améliorées
+  Frontend Next.js      Auth OTP branchée    Parcours login/register relié au backend ; placeholders commerciaux encore présents
   Application Flutter   Absente               Aucun fichier Flutter présent
   Backend Fastify       Implémenté            Socle Fastify/TS, erreurs, logs, CORS, rate-limit
   PostgreSQL            Configuré             Prisma + première migration `RestaurantConfig`
   Prisma                Configuré             Schéma et migration SQL versionnée
   Redis                 Dégradé facultatif    Connexion paresseuse, healthcheck non bloquant
   Docker Compose        Vérifié               PostgreSQL, Redis et backend démarrés
-  Tests                 Vérifiés              Backend : 15 tests unitaires + 3 tests d'intégration ; frontend : lint/build réussis
-  Git                   Initialisé            Branche `main`, aucun commit ; remote `origin` configuré (https://github.com/BART180604/RRRdelices.git), contenu distant non vérifié
+  Tests                 Vérifiés              Backend : 15 tests unitaires + 9 tests d'intégration ; frontend : lint/build réussis
+  Git                   Branche LOT 2         `lot-2-auth-otp-jwt` ; remote `origin` configuré
   Skills                Partiellement fourni  `agents/skills/audit-site-7-regles` présent, non actif dans la session ; 8 skills externes : audit initial non revérifié sur disque
   Références            5 fichiers JPEG       `references/` : provenance, droits et usage à confirmer
   Documentation LOT 0   Validée               LOT 0 validé par le propriétaire
@@ -40,7 +40,7 @@ Le LOT 1 est implémenté sans module métier ni endpoint métier.
   ------------------------------------------- ------------------ ----------------------
   LOT 0 --- Audit et architecture             Validé par le propriétaire
   LOT 1 --- Fondation technique               Implémenté et vérifié
-  LOT 2 --- Authentification et permissions   Non commencé       
+  LOT 2 --- Authentification et permissions   Implémenté, en attente de revue
   LOT 3 --- Catalogue et site public          Non commencé       
   LOT 4 --- Commandes                         Non commencé       
   LOT 5 --- Application Flutter               Non commencé       
@@ -127,10 +127,10 @@ Ne pas laisser une décision en attente bloquer les travaux indépendants.
     un emplacement de découverte OpenCode ; impact : aucun skill
     annoncé automatiquement ; action : valider une configuration
     explicite ou déplacer sous `.agents/skills`.
-  - **Frontend non suivi** --- gravité : moyenne --- les fondations Next.js
-    sont présentes dans `frontend/` mais ne sont pas encore suivies par Git ;
-    impact : elles peuvent être perdues ou non synchronisées ; action :
-    valider et committer séparément avant le LOT 2.
+  - **SMTP réel non configuré** --- gravité : haute pour la production ---
+    le backend accepte `SMTP_URL`/`SMTP_FROM`, mais aucun fournisseur réel
+    n'a été testé ; impact : les OTP ne peuvent pas être livrés en production ;
+    action : fournir un fournisseur SMTP réel et tester la livraison.
   - **Risques structurants corrigés sur papier** --- gravité : haute si
     ignorés --- argent flottant/décimal forcé ou multi-devises
     prématuré, idempotence Redis seule ou clé sans périmètre d'acteur,
@@ -150,8 +150,8 @@ Ne pas laisser une décision en attente bloquer les travaux indépendants.
 
 ## 7. Prochaine action
 
-**Action suivante :** revoir le LOT 1 implémenté, puis démarrer le LOT 2
-uniquement après validation de la fondation.
+**Action suivante :** revoir le LOT 2, puis démarrer le LOT 3 uniquement
+après validation de l'authentification.
 
 Ne pas commencer un lot ultérieur avant d'avoir obtenu la validation
-nécessaire du LOT 1.
+nécessaire du LOT 2.

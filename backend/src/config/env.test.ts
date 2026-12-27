@@ -7,9 +7,20 @@ const validEnv = {
   PORT: "3000",
   BUSINESS_TIMEZONE: "Africa/Porto-Novo",
   REFRESH_TOKEN_SECRET: "refresh-secret-at-least-32-characters",
+  ACCESS_TOKEN_SECRET: "access-secret-at-least-32-characters",
+  OTP_SECRET: "otp-secret-at-least-32-characters",
+  SMTP_URL: "smtp://localhost:1025",
+  SMTP_FROM: "noreply@example.test",
   TRACKING_TOKEN_SECRET_V1: "tracking-secret-at-least-32-characters",
   IDEMPOTENCY_SCOPE_SECRET: "idempotency-secret-at-least-32-characters",
   CORS_ORIGINS: "http://localhost:3000",
+  JWT_ISSUER: "triple-r-delices",
+  JWT_AUDIENCE: "triple-r-delices-api",
+  ACCESS_TOKEN_TTL_SECONDS: "900",
+  REFRESH_TOKEN_TTL_SECONDS: "2592000",
+  OTP_TTL_SECONDS: "300",
+  OTP_MAX_ATTEMPTS: "5",
+  NODE_ENV: "test",
 };
 
 describe("parseEnv", () => {
