@@ -40,4 +40,18 @@ describe("parseEnv", () => {
       "BUSINESS_TIMEZONE",
     );
   });
+
+  it("accepts an empty optional Cloudinary config but rejects partial credentials", () => {
+    expect(
+      parseEnv({
+        ...validEnv,
+        CLOUDINARY_CLOUD_NAME: "",
+        CLOUDINARY_API_KEY: "",
+        CLOUDINARY_API_SECRET: "",
+      }),
+    ).toMatchObject({ CLOUDINARY_CLOUD_NAME: undefined });
+    expect(() => parseEnv({ ...validEnv, CLOUDINARY_CLOUD_NAME: "triple-r-cloud" })).toThrow(
+      "must be set together",
+    );
+  });
 });

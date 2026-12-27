@@ -25,9 +25,13 @@ model StaffUser {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  staffRoles     StaffUserRole[]
-  refreshSessions RefreshSession[]
-  auditLogs       AuditLog[]
+  staffRoles          StaffUserRole[]
+  refreshSessions     RefreshSession[]
+  auditLogs           AuditLog[]
+  statusChanges       OrderStatusHistory[]
+  recordedPayments    Payment[]
+  assignedDeliveries  Delivery[]
+  createdTrackingTokens OrderTrackingToken[]
 
   @@map("staff_user")
 }
@@ -93,6 +97,7 @@ model CustomerAccount {
   otpChallenges   OtpChallenge[]
   refreshSessions RefreshSession[]
   auditLogs       AuditLog[]
+  orders          Order[]
 
   @@map("customer_account")
 }
@@ -155,5 +160,283 @@ model AuditLog {
   @@index([action, createdAt])
   @@index([entityType, entityId])
   @@map("audit_log")
+}
+
+// Catalogue : aucune ligne semée, prix fournis uniquement par le propriétaire (LOT 3).
+model Category {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  slug        String   @unique
+  position    Int
+  isActive    Boolean  @default(true) @map("is_active")
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  products Product[]
+
+  @@index([isActive, position])
+  @@map("category")
+}
+
+model Product {
+  id          String   @id @default(uuid()) @db.Uuid
+  categoryId  String   @map("category_id") @db.Uuid
+  name        String
+  slug        String   @unique
+  basePriceXof BigInt  @map("base_price_xof")
+  isActive    Boolean  @default(true) @map("is_active")
+  isAvailable Boolean  @default(true) @map("is_available")
+  position    Int
+  description String?
+  imageUrl    String?  @map("image_url")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  category      Category              @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  optionGroups  ProductOptionGroup[]
+  orderItems    OrderItem[]
+
+  @@index([categoryId, isActive, isAvailable, position])
+  @@map("product")
+}
+
+model ProductOptionGroup {
+  id         String  @id @default(uuid()) @db.Uuid
+  productId  String  @map("product_id") @db.Uuid
+  name       String
+  minSelect  Int     @map("min_select")
+  maxSelect  Int     @map("max_select")
+  position   Int
+  isRequired Boolean @default(false) @map("is_required")
+
+  product Product          @relation(fields: [productId], references: [id], onDelete: Restrict)
+  options ProductOption[]
+
+  @@index([productId, position])
+  @@map("product_option_group")
+}
+
+model ProductOption {
+  id            String  @id @default(uuid()) @db.Uuid
+  groupId       String  @map("group_id") @db.Uuid
+  name          String
+  priceDeltaXof BigInt  @default(0) @map("price_delta_xof")
+  isAvailable   Boolean @default(true) @map("is_available")
+  position      Int
+
+  group             ProductOptionGroup @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  orderItemOptions  OrderItemOption[]
+
+  @@index([groupId, position])
+  @@map("product_option")
+}
+
+// Zones et frais de livraison : aucune ligne semée, valeurs à confirmer par le propriétaire.
+model DeliveryZone {
+  id             String   @id @default(uuid()) @db.Uuid
+  code           String   @unique
+  label          String
+  deliveryFeeXof BigInt   @map("delivery_fee_xof")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("delivery_zone")
+}
+
+// Identité de session invité : capability de navigateur, aucune donnée personnelle.
+model GuestOrderSession {
+  id             String    @id @default(uuid()) @db.Uuid
+  tokenHash      String    @unique @map("token_hash")
+  tokenKeyVersion Int      @map("token_key_version") @db.SmallInt
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(6)
+  lastSeenAt     DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  orders         Order[]
+  trackingTokens OrderTrackingToken[]
+
+  @@index([expiresAt])
+  @@map("guest_order_session")
+}
+
+model IdempotencyRecord {
+  id          String    @id @default(uuid()) @db.Uuid
+  operation   String
+  actorScope  String    @map("actor_scope")
+  key         String
+  requestHash String    @map("request_hash")
+  status      String
+  responseJson Json?    @map("response_json")
+  resourceId  String?   @map("resource_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(6)
+
+  @@unique([operation, actorScope, key])
+  @@index([createdAt])
+  @@map("idempotency_record")
+}
+
+model Order {
+  id                 String    @id @default(uuid()) @db.Uuid
+  referenceCode      String    @unique @map("reference_code")
+  status             String    @default("PENDING")
+  fulfillmentMode    String    @map("fulfillment_mode")
+  customerName       String    @map("customer_name")
+  customerPhone      String    @map("customer_phone")
+  customerEmail      String?   @map("customer_email")
+  subtotalXof        BigInt    @map("subtotal_xof")
+  deliveryFeeXof     BigInt    @map("delivery_fee_xof")
+  discountXof        BigInt    @default(0) @map("discount_xof")
+  totalXof           BigInt    @map("total_xof")
+  source             String
+  customerAccountId  String?   @map("customer_account_id") @db.Uuid
+  guestSessionId     String?   @map("guest_session_id") @db.Uuid
+  notes              String?
+  pickupInstructions String?   @map("pickup_instructions")
+  placedAt           DateTime  @default(now()) @map("placed_at") @db.Timestamptz(6)
+  confirmedAt        DateTime? @map("confirmed_at") @db.Timestamptz(6)
+  completedAt        DateTime? @map("completed_at") @db.Timestamptz(6)
+  cancelledAt        DateTime? @map("cancelled_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  customerAccount CustomerAccount?      @relation(fields: [customerAccountId], references: [id], onDelete: Restrict)
+  guestSession    GuestOrderSession?    @relation(fields: [guestSessionId], references: [id], onDelete: Restrict)
+  items           OrderItem[]
+  statusHistory   OrderStatusHistory[]
+  trackingTokens  OrderTrackingToken[]
+  payments        Payment[]
+  delivery        Delivery?
+
+  @@index([status, placedAt])
+  @@index([customerAccountId])
+  @@index([guestSessionId])
+  @@index([customerPhone])
+  @@index([placedAt])
+  @@map("order")
+}
+
+model OrderItem {
+  id                  String  @id @default(uuid()) @db.Uuid
+  orderId             String  @map("order_id") @db.Uuid
+  productId           String? @map("product_id") @db.Uuid
+  productNameSnapshot String  @map("product_name_snapshot")
+  unitPriceXof        BigInt  @map("unit_price_xof")
+  quantity            Int
+  lineTotalXof        BigInt  @map("line_total_xof")
+  notes               String?
+
+  order   Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product?           @relation(fields: [productId], references: [id], onDelete: SetNull)
+  options OrderItemOption[]
+
+  @@index([orderId])
+  @@index([productId])
+  @@map("order_item")
+}
+
+model OrderItemOption {
+  id                     String  @id @default(uuid()) @db.Uuid
+  orderItemId            String  @map("order_item_id") @db.Uuid
+  productOptionId        String? @map("product_option_id") @db.Uuid
+  optionGroupNameSnapshot String @map("option_group_name_snapshot")
+  optionNameSnapshot     String  @map("option_name_snapshot")
+  priceDeltaXof          BigInt  @map("price_delta_xof")
+
+  orderItem    OrderItem      @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  productOption ProductOption? @relation(fields: [productOptionId], references: [id], onDelete: SetNull)
+
+  @@index([orderItemId])
+  @@map("order_item_option")
+}
+
+model OrderStatusHistory {
+  id                   String   @id @default(uuid()) @db.Uuid
+  orderId              String   @map("order_id") @db.Uuid
+  fromStatus           String?  @map("from_status")
+  toStatus             String   @map("to_status")
+  changedBySystem      Boolean  @default(false) @map("changed_by_system")
+  changedByStaffUserId String?  @map("changed_by_staff_user_id") @db.Uuid
+  reason               String?
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  order     Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  staffUser StaffUser? @relation(fields: [changedByStaffUserId], references: [id], onDelete: Restrict)
+
+  @@index([orderId, createdAt])
+  @@map("order_status_history")
+}
+
+// Option B : hash HMAC seul, jamais de token réversible ni de colonne token_encrypted.
+model OrderTrackingToken {
+  id                       String    @id @default(uuid()) @db.Uuid
+  orderId                  String    @map("order_id") @db.Uuid
+  tokenHash                String    @unique @map("token_hash")
+  tokenKeyVersion          Int       @map("token_key_version") @db.SmallInt
+  createdAt                DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt                DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt                DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdByGuestSessionId  String?   @map("created_by_guest_session_id") @db.Uuid
+  createdByStaffUserId     String?   @map("created_by_staff_user_id") @db.Uuid
+
+  order            Order              @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  guestSession     GuestOrderSession? @relation(fields: [createdByGuestSessionId], references: [id], onDelete: Restrict)
+  staffUser        StaffUser?         @relation(fields: [createdByStaffUserId], references: [id], onDelete: Restrict)
+
+  @@index([orderId, createdAt])
+  @@index([expiresAt])
+  @@map("order_tracking_token")
+}
+
+// Invariant PICKUP <=> 0 Delivery / DELIVERY <=> 1 Delivery garanti par triggers différés.
+model Delivery {
+  id                    String    @id @default(uuid()) @db.Uuid
+  orderId               String    @unique @map("order_id") @db.Uuid
+  status                String    @default("PENDING")
+  addressLine           String    @map("address_line")
+  zone                  String?
+  instructions          String?
+  assignedToStaffUserId String?   @map("assigned_to_staff_user_id") @db.Uuid
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  dispatchedAt          DateTime? @map("dispatched_at") @db.Timestamptz(6)
+  deliveredAt           DateTime? @map("delivered_at") @db.Timestamptz(6)
+  failedAt              DateTime? @map("failed_at") @db.Timestamptz(6)
+
+  order     Order      @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  staffUser StaffUser? @relation(fields: [assignedToStaffUserId], references: [id], onDelete: Restrict)
+
+  @@index([status])
+  @@index([assignedToStaffUserId])
+  @@map("delivery")
+}
+
+// Ledger financier append-only : aucun champ status mutable, origine FK composite en SQL.
+model Payment {
+  id                     String   @id @default(uuid()) @db.Uuid
+  orderId                String   @map("order_id") @db.Uuid
+  kind                   String
+  amountXof              BigInt   @map("amount_xof")
+  originPaymentId        String?  @map("origin_payment_id") @db.Uuid
+  method                 String
+  isManualConfirmation   Boolean  @default(false) @map("is_manual_confirmation")
+  recordedByStaffUserId  String?  @map("recorded_by_staff_user_id") @db.Uuid
+  confirmedAt            DateTime? @map("confirmed_at") @db.Timestamptz(6)
+  evidence               String?
+  reason                 String?
+  notes                  String?
+  provider               String?
+  providerReference      String?  @map("provider_reference")
+  providerEvidenceJson   Json?    @map("provider_evidence_json")
+  providerEventId        String?  @map("provider_event_id")
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  order     Order      @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  staffUser StaffUser? @relation(fields: [recordedByStaffUserId], references: [id], onDelete: Restrict)
+
+  @@unique([id, orderId])
+  @@index([orderId, createdAt])
+  @@index([kind])
+  @@map("payment")
 }
 

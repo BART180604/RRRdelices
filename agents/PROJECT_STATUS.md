@@ -8,32 +8,34 @@
 ## 1. Informations générales
 
 -   **Projet :** Triple R Délices
--   **Statut :** LOT 2 revu par l'agent (bug de révocation de famille corrigé, tests ajoutés) ; LOT 3 organisé dans `docs/architecture/LOT_3_TODO.md`.
--   **Lot en cours :** LOT 3 --- Catalogue et site public (organisé, non commencé)
+-   **Statut :** backend LOT 4 + LOT 6 implémenté et vérifié (endpoints actifs sur `localhost:3002`), en attente de validation propriétaire ; LOT 3 et LOT 7 (écrans/mockups) restent à la charge du propriétaire.
+-   **Lot en cours :** LOT 4 + LOT 6 (backend) --- implémenté, non committé
 -   **Dernière mise à jour :** 27 décembre 2026
 -   **Branche Git :** `lot-2-auth-otp-jwt`
--   **Commit de référence :** `f1a0021` (dernier commit de la branche)
+-   **Commit de référence :** `9a44aae` (dernier commit de la branche ; changements LOT 4/6 non committés)
 
 ## 2. État réel
 
   Élément               État                  Preuve / remarque
   --------------------- --------------------- ----------------------------------------------
-  Frontend Next.js      Auth OTP branchée    Parcours login/register relié au backend ; menu encore statique (`src/data/menu.ts`) ; TanStack Query absent de `package.json`
+  Frontend Next.js      Auth OTP branchée    Parcours login/register relié au backend ; menu, `track` et `orders` encore statiques (`src/data/menu.ts`) ; TanStack Query absent de `package.json`
   Application Flutter   Absente               Aucun fichier Flutter présent
-  Backend Fastify       Implémenté            Socle Fastify/TS, erreurs, logs, CORS, rate-limit
-  PostgreSQL            Configuré             Prisma + migrations `RestaurantConfig` et auth
-  Prisma                Configuré             Schéma et migration SQL versionnée
+  Backend Fastify       LOT 4 + LOT 6 actifs  Socle + commandes/idempotence/suivi/paiements/livraisons ; catalogue et zones vides (0 ligne semée)
+  PostgreSQL            Configuré             3 migrations appliquées (`RestaurantConfig`, auth, `20261227194137_orders_payments`)
+  Prisma                Configuré             Schéma + migration SQL versionnée ; dérive intentionnelle : FK composite `(origin_payment_id, order_id)` en SQL personnalisé
   Redis                 Dégradé facultatif    Connexion paresseuse, healthcheck non bloquant
-  Docker Compose        Vérifié               PostgreSQL, Redis et backend démarrés (sains)
-  Tests                 Vérifiés 27/12        Backend : 15 tests unitaires + 11 tests d'intégration (sérialisés, `fileParallelism: false`) ; frontend : lint/build réussis
+  Docker Compose        Vérifié               PostgreSQL, Redis et backend reconstruits et sains (`localhost:3002` répond `201` à `/guest-session/init`)
+  Tests                 Vérifiés 27/12        Backend : 15 tests unitaires + 25 tests d'intégration (sérialisés, `fileParallelism: false`) ; frontend : lint/build réussis
   Fichier `.env` local  Créé (non committé)   Copie de `.env.example` à la racine, nécessaire à `npm run test:integration`, ignoré par Git
-  Git                   Branche LOT 2         `lot-2-auth-otp-jwt` ; 4 commits ; remote `origin` configuré
+  Git                   Branche LOT 2         `lot-2-auth-otp-jwt` ; 5 commits ; changements LOT 4/6 non committés ; remote `origin` configuré
   Skills                Partiellement fourni  `agents/skills/audit-site-7-regles` présent, non actif dans la session ; 8 skills externes : audit initial non revérifié sur disque
-  Références            5 fichiers JPEG       `references/` : provenance, droits et usage à confirmer
+  Références            7 fichiers JPEG       `references/` : provenance, droits et usage à confirmer
   Documentation LOT 0   Validée               LOT 0 validé par le propriétaire
 
 Ne pas remplacer « Non audité » par « Terminé » sans preuve.
 Le LOT 1 est implémenté sans module métier ni endpoint métier.
+Les endpoints LOT 4/6 sont actifs mais ne peuvent créer de commande réelle tant que le
+catalogue et les zones de livraison ne sont pas renseignés par le propriétaire.
 
 ## 3. Lots
 
@@ -43,9 +45,9 @@ Le LOT 1 est implémenté sans module métier ni endpoint métier.
   LOT 1 --- Fondation technique               Implémenté et vérifié
   LOT 2 --- Authentification et permissions   Revu (bug corrigé, tests ajoutés) ; validation propriétaire À CONFIRMER
   LOT 3 --- Catalogue et site public          Organisé dans `docs/architecture/LOT_3_TODO.md`, non commencé
-  LOT 4 --- Commandes                         Non commencé       
+  LOT 4 --- Commandes                         Implémenté et vérifié ; validation propriétaire À CONFIRMER (`docs/architecture/LOT_4_6_TODO.md`)
   LOT 5 --- Application Flutter               Non commencé       
-  LOT 6 --- Opérations                        Non commencé       
+  LOT 6 --- Opérations                        Implémenté et vérifié ; validation propriétaire À CONFIRMER (`docs/architecture/LOT_4_6_TODO.md`)
   LOT 7 --- Fidélité et communication         Non commencé       
   LOT 8 --- Stabilisation et déploiement      Non commencé       
 
@@ -132,6 +134,15 @@ Ne pas laisser une décision en attente bloquer les travaux indépendants.
     le backend accepte `SMTP_URL`/`SMTP_FROM`, mais aucun fournisseur réel
     n'a été testé ; impact : les OTP ne peuvent pas être livrés en production ;
     action : fournir un fournisseur SMTP réel et tester la livraison.
+  - **Catalogue et zones vides** --- gravité : bloquante pour la mise en service ---
+    aucune ligne commerciale n'a été semée ; `POST /orders` renvoie
+    `422 PRODUCT_UNAVAILABLE` tant que le propriétaire n'a pas renseigné
+    produits/prix/zones ; impact : endpoints prêts mais aucune commande réelle
+    possible ; action : saisir les données réelles sans les inventer.
+  - **Cookie invité `Secure`** --- gravité : moyenne en local HTTP --- le navigateur
+    n'envoie pas `__Host-guest_sid` hors HTTPS ; impact : la session invité doit
+    être testée via HTTPS (ou `app.inject` en tests) ; action : prévoir HTTPS en
+    préproduction/production.
   - **Risques structurants corrigés sur papier** --- gravité : haute si
     ignorés --- argent flottant/décimal forcé ou multi-devises
     prématuré, idempotence Redis seule ou clé sans périmètre d'acteur,
@@ -151,12 +162,15 @@ Ne pas laisser une décision en attente bloquer les travaux indépendants.
 
 ## 7. Prochaine action
 
-**Action suivante :** exécuter le LOT 3 selon `docs/architecture/LOT_3_TODO.md`
-(instruction du propriétaire de prendre en charge le lot suivant). La
-validation formelle du LOT 2 reste **À CONFIRMER** (revue effectuée :
+**Action suivante :** validation propriétaire du backend LOT 4 + LOT 6, puis
+renseignement des données commerciales réelles (catalogue, prix, zones/frais,
+preuves de paiement, règles d'états) avant brancher les écrans `track`/`orders`
+au backend. Les changements LOT 4/6 restent **non committés** : ne pas committer
+ni pusher sans instruction explicite.
+
+La validation formelle du LOT 2 reste **À CONFIRMER** (revue effectuée :
 15 tests unitaires + 11 tests d'intégration au vert, bug de révocation de
-famille sur réutilisation du refresh corrigé) mais n'est plus bloquante,
-l'instruction du propriétaire étant prioritaire (`AGENTS.md` §1).
+famille sur réutilisation du refresh corrigé).
 
 L'inventaire des écrans frontend a été transmis au propriétaire pour la
 création des maquettes (l'agent ne produit pas les maquettes).
