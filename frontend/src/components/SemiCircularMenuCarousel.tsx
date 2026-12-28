@@ -31,6 +31,7 @@ import { useFavoritesStore } from '@/store/favorites';
 import { useToastStore } from '@/store/toast';
 import { useShowcaseStore } from '@/store/showcase';
 import { AmbientMoodEffect } from '@/components/AmbientMoodEffect';
+import { DishReviewsDrawer } from '@/components/DishReviewsDrawer';
 import { DiscoveryReveal, triggerFlyToCart } from '@/components/ProInteractions';
 
 interface SemiCircularMenuCarouselProps {
@@ -573,11 +574,11 @@ export function SemiCircularMenuCarousel({ mode = 'landing' }: SemiCircularMenuC
               borderColor: theme.glassBorder,
             }}
           >
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-4 flex items-center justify-between gap-2">
               <h4 className="text-xs font-black tracking-[0.18em] uppercase">
                 Personnaliser votre sélection
               </h4>
-              <span className="text-[11px] font-medium text-white/65">Options du catalogue</span>
+              <DishReviewsDrawer itemId={item.id} itemName={item.name} theme={theme} />
             </div>
             {productDetailQuery.isPending ? (
               <p role="status" className="text-xs text-white/55">

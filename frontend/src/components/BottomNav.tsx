@@ -9,7 +9,7 @@ const NAV_ITEMS = [
   { href: '/', label: 'Accueil', icon: Home },
   { href: '/menu', label: 'Menu', icon: UtensilsCrossed },
   { href: '/cart', label: 'Panier', icon: ShoppingBag, isCenter: true },
-  { href: '/track', label: 'Suivi', icon: MapPin },
+  { href: '/orders', label: 'Suivi', icon: MapPin },
   { href: '/profile', label: 'Profil', icon: User },
 ];
 

@@ -1,10 +1,15 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Star, MessageSquare, X, Send, ChevronDown, ChevronUp } from 'lucide-react';
-import { useReviewsStore } from '@/store/reviews';
+import { Star, MessageSquare, X, Send, ChevronDown, ChevronUp, BadgeCheck, Loader2 } from 'lucide-react';
 import { useToastStore } from '@/store/toast';
+import { loadCustomerProfile } from '@/lib/customer-session';
+import {
+  createProductReview,
+  fetchProductReviews,
+  type ProductReviewItem,
+} from '@/lib/reviews-api';
 import type { MenuTheme } from '@/data/menu';
 
 interface DishReviewsDrawerProps {
@@ -21,33 +26,60 @@ function getInitials(name: string): string {
 }
 
 export function DishReviewsDrawer({ itemId, itemName, theme }: DishReviewsDrawerProps) {
-  const hydrate = useReviewsStore((s) => s.hydrate);
-  const allReviews = useReviewsStore((s) => s.reviews);
-  const addReview = useReviewsStore((s) => s.addReview);
   const pushToast = useToastStore((s) => s.push);
 
   const [open, setOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const [reviews, setReviews] = useState<ProductReviewItem[]>([]);
+  const [avgRating, setAvgRating] = useState<number | null>(null);
+  const [totalCount, setTotalCount] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [rating, setRating] = useState(0);
   const [hoverRating, setHoverRating] = useState(0);
   const [author, setAuthor] = useState('');
+  const [defaultAuthor, setDefaultAuthor] = useState('');
   const [comment, setComment] = useState('');
 
+  // Pre-fill author name once when customer is authenticated (user can still edit or clear it)
   useEffect(() => {
-    hydrate();
-  }, [hydrate]);
+    let cancelled = false;
+    void loadCustomerProfile()
+      .then((profile) => {
+        if (cancelled || !profile?.fullName) return;
+        setDefaultAuthor(profile.fullName);
+        setAuthor((prev) => (prev === '' ? profile.fullName : prev));
+      })
+      .catch(() => {
+        // Ignore if guest / not authenticated
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
-  const itemReviews = allReviews.filter((r) => r.itemId === itemId);
-  const avgRating =
-    itemReviews.length > 0
-      ? (
-          itemReviews.reduce((acc, r) => acc + r.rating, 0) / itemReviews.length
-        ).toFixed(1)
-      : null;
+  const loadReviews = useCallback(async () => {
+    if (!itemId) return;
+    try {
+      setLoading(true);
+      const data = await fetchProductReviews(itemId);
+      setReviews(data.reviews);
+      setAvgRating(data.averageRating);
+      setTotalCount(data.totalCount);
+    } catch {
+      // Keep UI quiet on background badge fetch errors
+    } finally {
+      setLoading(false);
+    }
+  }, [itemId]);
 
-  const visibleReviews = showAll ? itemReviews : itemReviews.slice(0, 2);
+  useEffect(() => {
+    void loadReviews();
+  }, [loadReviews]);
 
-  function handleSubmit(e: React.FormEvent) {
+  const visibleReviews = showAll ? reviews : reviews.slice(0, 2);
+
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (rating === 0) {
       pushToast({
@@ -58,7 +90,7 @@ export function DishReviewsDrawer({ itemId, itemName, theme }: DishReviewsDrawer
       return;
     }
     const cleanComment = comment.trim();
-    if (!cleanComment) {
+    if (cleanComment.length < 2) {
       pushToast({
         tone: 'warning',
         title: 'Ajoutez un commentaire',
@@ -67,22 +99,42 @@ export function DishReviewsDrawer({ itemId, itemName, theme }: DishReviewsDrawer
       return;
     }
 
-    addReview({
-      itemId,
-      author: author.trim() || 'Client invité',
-      rating,
-      comment: cleanComment,
-    });
+    try {
+      setSubmitting(true);
+      const created = await createProductReview(itemId, {
+        rating,
+        comment: cleanComment,
+        ...(author.trim() ? { authorName: author.trim() } : {}),
+      });
 
-    setRating(0);
-    setHoverRating(0);
-    setAuthor('');
-    setComment('');
-    pushToast({
-      tone: 'success',
-      title: 'Avis publié (local)',
-      description: `Merci pour votre note sur ${itemName}.`,
-    });
+      const nextReviews = [created, ...reviews];
+      setReviews(nextReviews);
+      const nextCount = totalCount + 1;
+      setTotalCount(nextCount);
+      const sum = nextReviews.reduce((acc, r) => acc + r.rating, 0);
+      setAvgRating(Number((sum / nextReviews.length).toFixed(1)));
+
+      setRating(0);
+      setHoverRating(0);
+      setAuthor(defaultAuthor);
+      setComment('');
+      pushToast({
+        tone: 'success',
+        title: 'Avis publié',
+        description: `Merci pour votre note sur ${itemName}.`,
+      });
+    } catch (err: unknown) {
+      pushToast({
+        tone: 'warning',
+        title: 'Publication impossible',
+        description:
+          err instanceof Error
+            ? err.message
+            : 'Une erreur est survenue lors de l’envoi de votre avis.',
+      });
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -90,18 +142,21 @@ export function DishReviewsDrawer({ itemId, itemName, theme }: DishReviewsDrawer
       {/* Discreet glassmorphic trigger pill — never clutters the menu */}
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setOpen(true);
+          void loadReviews();
+        }}
         className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-white/20"
         aria-label={`Ouvrir les avis pour ${itemName}`}
       >
         <MessageSquare className="h-3.5 w-3.5" style={{ color: theme.accent }} />
-        {avgRating ? (
+        {avgRating !== null ? (
           <>
             <span className="inline-flex items-center gap-1">
               <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-              {avgRating}
+              {avgRating.toFixed(1)}
             </span>
-            <span className="text-white/70">({itemReviews.length})</span>
+            <span className="text-white/70">({totalCount})</span>
           </>
         ) : (
           <span>Avis · Noter</span>
@@ -137,7 +192,7 @@ export function DishReviewsDrawer({ itemId, itemName, theme }: DishReviewsDrawer
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-[10px] font-bold tracking-[0.18em] text-white/70 uppercase">
-                    Avis clients (local)
+                    Avis clients{totalCount > 0 ? ` · ${totalCount}` : ''}
                   </p>
                   <h3 className="mt-0.5 font-serif text-xl font-bold leading-snug text-white">
                     {itemName}
@@ -155,7 +210,12 @@ export function DishReviewsDrawer({ itemId, itemName, theme }: DishReviewsDrawer
 
               {/* Stacked collapsible reviews */}
               <div className="mt-4 max-h-56 space-y-2.5 overflow-y-auto pr-1">
-                {itemReviews.length === 0 ? (
+                {loading && reviews.length === 0 ? (
+                  <div className="flex items-center justify-center gap-2 py-6 text-xs text-white/70">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Chargement des avis…</span>
+                  </div>
+                ) : reviews.length === 0 ? (
                   <p className="rounded-2xl border border-white/15 bg-white/5 px-4 py-4 text-center text-xs text-white/75">
                     Aucun avis pour l’instant. Soyez le premier à noter ce plat.
                   </p>
@@ -182,12 +242,18 @@ export function DishReviewsDrawer({ itemId, itemName, theme }: DishReviewsDrawer
                             color: theme.accentText,
                           }}
                         >
-                          {getInitials(rev.author)}
+                          {getInitials(rev.authorName)}
                         </span>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
-                            <p className="truncate text-xs font-bold text-white">
-                              {rev.author}
+                            <p className="inline-flex min-w-0 items-center gap-1 truncate text-xs font-bold text-white">
+                              <span className="truncate">{rev.authorName}</span>
+                              {rev.isVerifiedCustomer && (
+                                <BadgeCheck
+                                  className="h-3.5 w-3.5 shrink-0 text-emerald-300"
+                                  aria-label="Client connecté"
+                                />
+                              )}
                             </p>
                             <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-bold text-amber-300">
                               <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
@@ -204,7 +270,7 @@ export function DishReviewsDrawer({ itemId, itemName, theme }: DishReviewsDrawer
                 )}
               </div>
 
-              {itemReviews.length > 2 && (
+              {reviews.length > 2 && (
                 <button
                   type="button"
                   onClick={() => setShowAll((v) => !v)}
@@ -218,7 +284,7 @@ export function DishReviewsDrawer({ itemId, itemName, theme }: DishReviewsDrawer
                   ) : (
                     <>
                       <ChevronDown className="h-3.5 w-3.5" />
-                      <span>Voir les {itemReviews.length} avis</span>
+                      <span>Voir les {reviews.length} avis</span>
                     </>
                   )}
                 </button>
@@ -226,7 +292,7 @@ export function DishReviewsDrawer({ itemId, itemName, theme }: DishReviewsDrawer
 
               {/* Leave a rating + comment form */}
               <form
-                onSubmit={handleSubmit}
+                onSubmit={(e) => void handleSubmit(e)}
                 className="mt-4 space-y-3 border-t border-white/15 pt-4"
               >
                 <div className="flex items-center justify-between">
@@ -275,14 +341,19 @@ export function DishReviewsDrawer({ itemId, itemName, theme }: DishReviewsDrawer
 
                 <button
                   type="submit"
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-full py-2.5 text-xs font-extrabold tracking-wide uppercase transition hover:opacity-95 active:scale-[0.98]"
+                  disabled={submitting}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full py-2.5 text-xs font-extrabold tracking-wide uppercase transition hover:opacity-95 active:scale-[0.98] disabled:opacity-60"
                   style={{
                     backgroundColor: theme.accent,
                     color: theme.accentText,
                   }}
                 >
-                  <Send className="h-3.5 w-3.5" />
-                  <span>Publier mon avis</span>
+                  {submitting ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Send className="h-3.5 w-3.5" />
+                  )}
+                  <span>{submitting ? 'Publication…' : 'Publier mon avis'}</span>
                 </button>
               </form>
             </motion.aside>

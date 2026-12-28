@@ -480,7 +480,7 @@ export function SiteFooter() {
                 </Link>
               </li>
               <li>
-                <Link href="/track" className="transition hover:text-white">
+                <Link href="/orders" className="transition hover:text-white">
                   Suivi de commande
                 </Link>
               </li>

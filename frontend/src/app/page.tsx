@@ -61,7 +61,7 @@ export default function LandingPage() {
             <a href="#contact" className="transition-opacity hover:opacity-75">
               Contact
             </a>
-            <Link href="/track" className="transition-opacity hover:opacity-75">
+            <Link href="/orders" className="transition-opacity hover:opacity-75">
               Suivi
             </Link>
           </nav>

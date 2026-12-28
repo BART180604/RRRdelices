@@ -18,6 +18,7 @@ import { useCartStore } from '@/store/cart';
 import { useFavoritesStore } from '@/store/favorites';
 import { useToastStore } from '@/store/toast';
 import { AmbientMoodEffect } from '@/components/AmbientMoodEffect';
+import { DishReviewsDrawer } from '@/components/DishReviewsDrawer';
 import { CatalogOptionsSelector, areCatalogOptionsValid } from '@/components/CatalogOptionsSelector';
 import { DiscoveryReveal, ExpandingSearchBar, triggerFlyToCart } from '@/components/ProInteractions';
 import { toMenuItem, useCatalogProduct } from '@/lib/catalog';
@@ -219,6 +220,7 @@ export default function ProductDetailPage({
               >
                 <Heart className={`h-4 w-4 ${isFavorite ? 'fill-[#E91E63] text-[#E91E63]' : 'text-white'}`} />
               </button>
+              <DishReviewsDrawer itemId={item.id} itemName={item.name} theme={item.theme} />
             </div>
             <h1 className="mt-5 font-serif text-4xl font-bold leading-tight sm:text-5xl">{item.name}</h1>
             {item.description && <p className="mt-4 max-w-md text-base leading-relaxed text-white/80">{item.description}</p>}

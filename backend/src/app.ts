@@ -17,6 +17,7 @@ import deliveryRoutes from "./modules/deliveries/deliveries.routes.js";
 import catalogRoutes from "./modules/catalog/catalog.routes.js";
 import catalogAdminRoutes from "./modules/catalog/catalog-admin.routes.js";
 import mediaRoutes from "./modules/media/media.routes.js";
+import reviewsRoutes from "./modules/reviews/reviews.routes.js";
 import type { PrismaLike, RedisLike } from "./types/dependencies.js";
 
 interface Dependencies {
@@ -70,6 +71,7 @@ export async function buildApp(options: BuildAppOptions) {
     await app.register(catalogRoutes, { prisma: prismaClient });
     await app.register(catalogAdminRoutes, { prisma: prismaClient, env: options.env });
     await app.register(mediaRoutes, { env: options.env });
+    await app.register(reviewsRoutes, { prisma: prismaClient });
   }
   return app;
 }
