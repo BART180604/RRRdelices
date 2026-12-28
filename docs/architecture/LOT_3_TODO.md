@@ -1,10 +1,10 @@
 # TODO — LOT 3 : Catalogue & site public (Triple R Délices)
 
-> **Statut** : validation technique principale passée — lecture publique,
-> parcours client, API admin catalogue, seed idempotent, intégration, build et
-> revue responsive sont vérifiés. Le test Redis absent, la vérification
-> disponibilité admin→public, la validation propriétaire et les maquettes
-> restent à confirmer avant de clore formellement le lot.
+> **Statut** : validations techniques passées — lecture publique, parcours
+> client jusqu'au choix retrait/livraison, API admin catalogue, seed idempotent,
+> intégration, build, Redis dégradé et revue responsive sont vérifiés.
+> Validation propriétaire et maquettes restent à confirmer avant de clore
+> formellement le lot.
 > **Dépendance** : LOT 1 (implémenté et vérifié) et LOT 2 (implémenté, revue
 > effectuée — voir `agents/PROJECT_STATUS.md` ; validation propriétaire du
 > LOT 2 **À CONFIRMER** avant toute publication).
@@ -110,7 +110,7 @@
 |---|-------|--------|
 | 9.1 | Skills de revue uniquement | `regle-60-30-10`, `audit-site-7-regles` (présents dans `agents/skills/`), `analyse-logo` si logo fourni — **aucune installation automatique** (`FRONTEND_SKILLS_AUDIT.md`). |
 | 9.2 | Accessibilité de base | Navigation clavier, contrastes, `aria-label` sur les boutons icônes, alt des images. |
-| 9.3 | Responsive mobile-first | Console staff vérifiée à 390, 768 et 1280 px ; aucun débordement horizontal. |
+| 9.3 | Responsive mobile-first | Accueil, menu, recherche, panier, fiche produit et console staff vérifiés à 390, 768 et 1280 px ; aucun débordement horizontal. |
 
 ## 10. Tests obligatoires LOT 3
 
@@ -122,16 +122,16 @@
 | 10.4 | Rejet prix invalide (décimal, négatif, vide) | 422. |
 | 10.5 | `CHECK` SQL `min_select <= max_select` | Erreur de contrainte. |
 | 10.6 | RBAC : sans `catalog:write` | 403. |
-| 10.7 | Disponibilité admin → lecture publique | Bascule reflétée (invalidation cache). |
-| 10.8 | Redis absent | 200 dégradé, pas de crash. |
+| 10.7 | Disponibilité admin → lecture publique | Test combiné des routes admin/public : une mutation devient visible dans la lecture publique et le filtre `available=true` l'exclut ; Prisma simulé, invalidations TanStack Query vérifiées dans le code. |
+| 10.8 | Redis absent | Test `src/app.test.ts` : ping Redis en échec → 200 dégradé si PostgreSQL est disponible. |
 | 10.9 | Seed deux fois | Pas de doublon. |
 | 10.10 | Frontend lint + build | Passent. |
 
 ## 11. Critères d'acceptation globaux (« terminé » LOT 3)
 
 - [x] Menu public alimenté par PostgreSQL (pas de source statique présentée comme réelle).
-- [ ] Changement de disponibilité admin reflété côté public (avec cache invalidé).
-- [ ] Responsive mobile-first sur les écrans publics et staff ; console staff vérifiée à 390/768/1280 px, revue responsive/E2E publique restante.
+- [x] Changement de disponibilité admin reflété côté public ; invalidation des requêtes catalogue/staff.
+- [x] Responsive mobile-first sur les écrans publics et staff ; parcours visuel menu → panier → choix retrait/livraison vérifié sans soumettre de commande.
 - [x] Aucune information commerciale inventée (prix réels : **À CONFIRMER**).
 - [x] Backend : lint, typecheck, tests unitaires + intégration au vert.
 - [x] Frontend : lint + typecheck + build au vert.
@@ -156,8 +156,8 @@
 2. API publique et admin (RBAC, validation, audit) → implémentées ; tests ciblés au vert
 3. Console staff catalogue → implémentée ; revue navigateur authentifiée et responsive effectuée
 4. Seed démo → script présent ; idempotence vérifiée sur base jetable, sans toucher à la base persistante
-5. Revue skills + accessibilité + responsive → revue responsive effectuée ; autres validations restantes à documenter
-6. Tests d'intégration effectués ; vérification disponibilité/Redis et validation propriétaire restent en attente
+5. Revue responsive effectuée à 390/768/1280 px sur accueil, menu, recherche, panier, fiche produit et staff ; maquettes/validation propriétaire en attente
+6. Tests d'intégration, route availability→public et Redis dégradé vérifiés ; validation propriétaire reste en attente
 
 ---
 

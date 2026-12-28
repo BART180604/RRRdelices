@@ -158,7 +158,7 @@ export default function ProductDetailPage({
       <AmbientMoodEffect kind={item.kind} />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-1/2 -translate-y-1/2 select-none text-center font-black uppercase leading-none tracking-[0.14em] text-[22vw] md:text-[16vw]"
+        className="pointer-events-none fixed inset-x-0 top-1/2 -translate-y-1/2 overflow-hidden select-none text-center font-black uppercase leading-none tracking-[0.14em] text-[22vw] md:text-[16vw]"
         style={{ color: item.theme.watermark }}
       >
         {item.watermarkWord}

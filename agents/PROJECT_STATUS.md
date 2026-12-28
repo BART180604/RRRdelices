@@ -8,7 +8,7 @@
 ## 1. Informations générales
 
 -   **Projet :** Triple R Délices
--   **Statut :** parcours client relié aux API ; console staff commandes/paiements/livraisons et catalogue implémentés. Validation technique principale du LOT 3 passée ; test Redis absent, vérification disponibilité admin→public et validation propriétaire/maquettes restent à confirmer.
+-   **Statut :** parcours client relié aux API ; console staff commandes/paiements/livraisons et catalogue implémentés. Vérifications techniques du LOT 3 passées ; validation propriétaire et réception des maquettes restent à confirmer.
 -   **Lot en cours :** LOT 3 (catalogue/site public) ; LOT 4/6 côté backend déjà présents.
 -   **Dernière mise à jour :** 28 décembre 2026
 -   **Branche Git :** `lot-3-catalogue` (branche de travail du LOT 3)
@@ -18,16 +18,16 @@
 
   Élément               État                  Preuve / remarque
   --------------------- --------------------- ----------------------------------------------
-  Frontend Next.js      Parcours relié        Menu/recherche/fiche via API catalogue ; panier en étapes avec carrousel plein écran ; historique/profil/suivi via auth et API ; console staff catalogue protégée. Revue Owner passée après rechargement ; console staff vérifiée à 390, 768 et 1280 px sans débordement horizontal.
+  Frontend Next.js      Parcours relié        Menu/recherche/fiche via API catalogue ; panier en étapes avec carrousel plein écran ; historique/profil/suivi via auth et API ; console staff catalogue protégée. Revue Owner passée après rechargement ; accueil, menu, recherche, panier, fiche produit et staff vérifiés à 390, 768 et 1280 px sans débordement horizontal.
   Application Flutter   Absente               Aucun fichier Flutter présent
   Backend Fastify       LOT 3/4/6 partiels    API publique catalogue/zones + commandes/idempotence/suivi/paiements/livraisons ; API admin catalogue protégée, validée et auditée.
   PostgreSQL            Configuré             La migration catalogue et le seed ont été testés sur des bases jetables ; la base persistante n'a reçu ni cette migration ni ce seed. Seed stable après deux exécutions : 5 catégories, 6 produits, 4 groupes, 14 options et 2 zones.
   Prisma                Configuré             Schéma + migration SQL versionnée ; dérive intentionnelle : FK composite `(origin_payment_id, order_id)` en SQL personnalisé
   Redis                 Dégradé facultatif    Connexion paresseuse, healthcheck non bloquant
   Docker Compose        Vérifié               PostgreSQL, Redis et backend démarrés ; aucune migration/seed appliqué sur la base persistante. Preview navigateur sur `localhost:3001` ; revue staff passée après rechargement.
-  Tests                 Vérifiés              Backend lint, typecheck, build et 42 tests unitaires réussis ; intégration 25 tests/5 fichiers réussie sur base jetable. Frontend lint, typecheck et build réussis (build isolé) ; responsivité staff vérifiée à 390/768/1280 px.
+  Tests                 Vérifiés              Backend lint, typecheck, build et 43 tests unitaires réussis ; intégration 25 tests/5 fichiers réussie sur base jetable. Frontend lint, typecheck et build réussis (build isolé) ; responsive vérifié pour les écrans publics et staff.
   Fichier `.env` local  Créé (non committé)   Copie de `.env.example` à la racine, nécessaire à `npm run test:integration`, ignoré par Git
-  Git                   Branche LOT 3         Commit `5948cce` poussé sur `lot-3-catalogue` ; correctif responsive et cette mise à jour documentaire en cours localement.
+  Git                   Branche LOT 3         `lot-3-catalogue` suit `origin` ; commits de reprise synchronisés après validation finale.
   Skills                Partiellement fourni  `agents/skills/audit-site-7-regles` présent, non actif dans la session ; 8 skills externes : audit initial non revérifié sur disque
   Références            7 fichiers JPEG       `references/` : provenance, droits et usage à confirmer
   Documentation LOT 0   Validée               LOT 0 validé par le propriétaire
@@ -44,7 +44,7 @@ catalogue et les zones de livraison ne sont pas renseignés par le propriétaire
   LOT 0 --- Audit et architecture             Validé par le propriétaire
   LOT 1 --- Fondation technique               Implémenté et vérifié
   LOT 2 --- Authentification et permissions   Revu (bug corrigé, tests ajoutés) ; validation propriétaire À CONFIRMER
-  LOT 3 --- Catalogue et site public          API, intégration, seed idempotent, build et revue responsive vérifiés ; test Redis absent, vérification disponibilité admin→public et validation propriétaire/maquettes restent à faire.
+  LOT 3 --- Catalogue et site public          API, intégration, seed idempotent, build, Redis dégradé, disponibilité admin→public et responsive vérifiés ; validation propriétaire/maquettes reste à confirmer.
   LOT 4 --- Commandes                         Implémenté et vérifié ; validation propriétaire À CONFIRMER (`docs/architecture/LOT_4_6_TODO.md`)
   LOT 5 --- Application Flutter               Non commencé       
   LOT 6 --- Opérations                        Implémenté et vérifié ; validation propriétaire À CONFIRMER (`docs/architecture/LOT_4_6_TODO.md`)
@@ -161,13 +161,13 @@ Ne pas laisser une décision en attente bloquer les travaux indépendants.
 
 ## 7. Prochaine action
 
-**Action suivante :** vérifier l'indisponibilité Redis et le parcours
-disponibilité admin→catalogue public sur une base jetable, puis obtenir la
-validation propriétaire des écrans/maquettes et des décisions commerciales.
-La revue Owner, les tests d'intégration, la migration/seed sur base jetable et
-la vérification responsive sont effectués. Ne pas appliquer la migration
-catalogue ni relancer le seed sur la base persistante sans autorisation
-explicite. Le preview est maintenu sur les ports 3000/3001.
+**Action suivante :** obtenir la validation propriétaire des écrans/maquettes et
+des décisions commerciales restant en attente. La revue Owner, les tests
+d'intégration, la migration/seed sur base jetable, le test Redis dégradé, le
+parcours disponibilité admin→catalogue public et les vérifications responsive
+sont effectués. Ne pas appliquer la migration catalogue ni relancer le seed sur
+la base persistante sans autorisation explicite. Le preview est maintenu sur
+les ports 3000/3001.
 
 La validation formelle du LOT 2 reste **À CONFIRMER** (revue effectuée :
 15 tests unitaires + 11 tests d'intégration au vert, bug de révocation de

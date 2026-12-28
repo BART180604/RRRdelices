@@ -5,6 +5,7 @@ import type { AuthenticatedRequest } from "../../common/authorization.js";
 import { parseEnv } from "../../config/env.js";
 import errorHandlerPlugin from "../../plugins/error-handler.js";
 import catalogAdminRoutes from "./catalog-admin.routes.js";
+import catalogRoutes from "./catalog.routes.js";
 
 const staffId = "9a7a02d4-d564-431f-8898-45b0e896f964";
 const categoryId = "197a8d75-9e90-40e9-a29e-364580f167b4";
@@ -25,7 +26,11 @@ const env = parseEnv({
   NODE_ENV: "test",
 });
 
-async function buildApp(prisma: PrismaClient, permissions: string[] | null) {
+async function buildApp(
+  prisma: PrismaClient,
+  permissions: string[] | null,
+  includePublicCatalog = false,
+) {
   const app = Fastify({ logger: false });
   app.decorateRequest("auth", undefined);
   if (permissions) {
@@ -39,6 +44,9 @@ async function buildApp(prisma: PrismaClient, permissions: string[] | null) {
   }
   await app.register(errorHandlerPlugin);
   await app.register(catalogAdminRoutes, { prisma, env });
+  if (includePublicCatalog) {
+    await app.register(catalogRoutes, { prisma });
+  }
   await app.ready();
   return app;
 }
@@ -258,6 +266,76 @@ describe("catalog administration routes", () => {
       expect(response.statusCode).toBe(200);
       expect(response.json()).toMatchObject({ isAvailable: false });
       expect(tx.auditLog.create).toHaveBeenCalledOnce();
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("reflects an admin availability change in the public catalog", async () => {
+    let product = {
+      id: productId,
+      categoryId,
+      name: "Plat test [DÉMO]",
+      slug: "plat-test-demo",
+      basePriceXof: 4500n,
+      isActive: true,
+      isAvailable: true,
+      position: 0,
+      description: null,
+      imageUrl: null,
+      createdAt: new Date("2026-01-01T00:00:00.000Z"),
+      updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+      category: { id: categoryId, name: "Grillades [DÉMO]", slug: "grillades-demo" },
+      optionGroups: [],
+    };
+    const tx = {
+      product: {
+        findUnique: vi.fn(async () => product),
+        update: vi.fn(async ({ data }: { data: { isAvailable: boolean } }) => {
+          product = { ...product, ...data };
+          return product;
+        }),
+      },
+      auditLog: { create: vi.fn().mockResolvedValue({}) },
+    };
+    const transaction = vi.fn(async (work: (transaction: typeof tx) => Promise<unknown>) =>
+      work(tx),
+    );
+    const findMany = vi.fn(async ({ where }: { where: { isAvailable?: boolean } }) =>
+      where.isAvailable === undefined || where.isAvailable === product.isAvailable ? [product] : [],
+    );
+    const prisma = {
+      $transaction: transaction,
+      product: { findMany },
+    } as unknown as PrismaClient;
+    const app = await buildApp(
+      prisma,
+      ["catalog:availability:write"],
+      true,
+    );
+
+    try {
+      const mutation = await app.inject({
+        method: "POST",
+        url: `/admin/catalog/products/${productId}/availability`,
+        headers: { origin: "http://localhost:3001" },
+        payload: { isAvailable: false },
+      });
+      const publicCatalog = await app.inject({
+        method: "GET",
+        url: "/catalog/products",
+      });
+      const availableProducts = await app.inject({
+        method: "GET",
+        url: "/catalog/products?available=true",
+      });
+
+      expect(mutation.statusCode).toBe(200);
+      expect(mutation.json()).toMatchObject({ isAvailable: false });
+      expect(publicCatalog.json()).toMatchObject([
+        { id: productId, isAvailable: false },
+      ]);
+      expect(availableProducts.json()).toEqual([]);
     } finally {
       await app.close();
     }
