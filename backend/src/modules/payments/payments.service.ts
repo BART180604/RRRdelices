@@ -1,5 +1,9 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { translateDatabaseError } from "../../common/db-errors.js";
+import {
+  creditOrderPointsIfEligible,
+  reverseOrderPointsIfEarned,
+} from "../loyalty/loyalty.service.js";
 import { AppError } from "../../common/errors.js";
 import { hashRequest, runWithIdempotency } from "../../common/idempotency.js";
 import { parseXof } from "../../common/money.js";
@@ -188,6 +192,9 @@ export class PaymentService {
             reason: input.kind === "CONFIRMED" ? null : (input.reason ?? null),
             notes: input.notes ?? null,
           }, staffUserId);
+          if (input.kind === "CONFIRMED") {
+            await creditOrderPointsIfEligible(tx, orderId);
+          }
           return { response: serializePayment(payment), resourceId: payment.id };
         },
       });
@@ -267,6 +274,7 @@ export class PaymentService {
             reason: input.reason,
             notes: null,
           }, staffUserId);
+          await reverseOrderPointsIfEarned(tx, orderId, input.reason);
           return { response: serializePayment(payment), resourceId: payment.id };
         },
       });

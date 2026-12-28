@@ -100,6 +100,7 @@ model CustomerAccount {
   auditLogs       AuditLog[]
   orders          Order[]
   reviews         ProductReview[]
+  loyaltyAccount  LoyaltyAccount?
 
   @@map("customer_account")
 }
@@ -479,4 +480,34 @@ model ProductReview {
   @@index([productId, isVisible, createdAt])
   @@index([customerAccountId])
   @@map("product_review")
+}
+
+model LoyaltyAccount {
+  id                String   @id @default(uuid()) @db.Uuid
+  customerAccountId String   @unique @map("customer_account_id") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  customerAccount CustomerAccount      @relation(fields: [customerAccountId], references: [id], onDelete: Restrict)
+  transactions    LoyaltyTransaction[]
+
+  @@map("loyalty_account")
+}
+
+// Ledger fidélité append-only : aucun solde mutable stocké, dérivé par SUM(points_delta).
+model LoyaltyTransaction {
+  id               String   @id @default(uuid()) @db.Uuid
+  loyaltyAccountId String   @map("loyalty_account_id") @db.Uuid
+  orderId          String?  @map("order_id") @db.Uuid
+  type             String
+  pointsDelta      Int      @map("points_delta")
+  reason           String?
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  loyaltyAccount LoyaltyAccount @relation(fields: [loyaltyAccountId], references: [id], onDelete: Restrict)
+
+  @@unique([loyaltyAccountId, orderId, type])
+  @@index([loyaltyAccountId, createdAt])
+  @@index([orderId])
+  @@map("loyalty_transaction")
 }

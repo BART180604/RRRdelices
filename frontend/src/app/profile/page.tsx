@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ArrowLeft, ArrowUpRight, Check, Loader2, LogOut, LockKeyhole, Package, UserRound } from 'lucide-react';
 import { BottomNav } from '@/components/BottomNav';
+import { ProfileLoyaltySection } from '@/components/ProfileLoyaltySection';
 import { DiscoveryReveal } from '@/components/ProInteractions';
 import { useCustomerProfile, logoutCustomer } from '@/lib/customer-session';
 
@@ -134,6 +135,10 @@ export default function ProfilePage() {
                 </span>
                 <ArrowUpRight className="h-4 w-4 text-white/45 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
               </Link>
+            </DiscoveryReveal>
+
+            <DiscoveryReveal delay={0.08}>
+              <ProfileLoyaltySection />
             </DiscoveryReveal>
 
             <div className="space-y-3">

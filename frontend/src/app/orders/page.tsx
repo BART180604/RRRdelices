@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { BottomNav } from '@/components/BottomNav';
 import { OrderItemsArcCarousel } from '@/components/OrderItemsArcCarousel';
+import { WhatsAppOrderButton } from '@/components/WhatsAppOrderButton';
 import { formatXof } from '@/data/menu';
 import { loadCustomerProfile } from '@/lib/customer-session';
 import { ApiError, fetchApi } from '@/lib/api';
@@ -473,6 +474,10 @@ export default function OrdersHistoryPage() {
                           <RotateCcw className="h-3.5 w-3.5" />
                           <span>Recommander</span>
                         </Link>
+                        <WhatsAppOrderButton
+                          message={`Bonjour Triple R Délices, j'ai une question concernant ma commande #${selectedOrder.referenceCode}.`}
+                          label="WhatsApp"
+                        />
                       </div>
                     </div>
 

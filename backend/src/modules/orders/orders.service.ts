@@ -1,6 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { translateDatabaseError } from "../../common/db-errors.js";
+import {
+  creditOrderPointsIfEligible,
+  reverseOrderPointsIfEarned,
+} from "../loyalty/loyalty.service.js";
 import { AppError } from "../../common/errors.js";
 import { hashRequest, runWithIdempotency } from "../../common/idempotency.js";
 import { hashTrackingToken, verifyVersionedHash } from "../../common/hmac.js";
@@ -549,6 +553,12 @@ export class OrderService {
             afterSnapshot: { status: toStatus, reason: redactForAudit(reason) },
           },
         });
+
+        if (toStatus === "COMPLETED") {
+          await creditOrderPointsIfEligible(tx, orderId);
+        } else if (toStatus === "CANCELLED") {
+          await reverseOrderPointsIfEarned(tx, orderId, reason ?? "Commande annulée");
+        }
 
         const full = await tx.order.findUniqueOrThrow({ where: { id: orderId }, include: orderInclude });
         return serializeOrder(full);

@@ -21,6 +21,7 @@ import {
   Bike,
 } from 'lucide-react';
 import { BottomNav } from '@/components/BottomNav';
+import { WhatsAppOrderButton } from '@/components/WhatsAppOrderButton';
 import { formatXof } from '@/data/menu';
 import { ApiError, clearTrackingHash, extractTrackingToken, fetchApi } from '@/lib/api';
 import { getAccessToken } from '@/lib/auth-session';
@@ -330,6 +331,13 @@ export default function TrackOrderPage() {
               <ReceiptText className="h-3.5 w-3.5" />
               <span>Commandes</span>
             </Link>
+            {order && (
+              <WhatsAppOrderButton
+                message={`Bonjour Triple R Délices, je suis la commande #${order.referenceCode}.`}
+                label="WhatsApp"
+                className="hidden sm:inline-flex"
+              />
+            )}
           </div>
         </div>
       </header>
