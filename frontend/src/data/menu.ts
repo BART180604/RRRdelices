@@ -25,19 +25,34 @@ export interface MenuItem {
   name: string;
   shortName: string;
   kind: MenuKind;
-  category: 'Grillades' | 'Plats cuisinés' | 'Burgers & Menus' | 'Accompagnements' | 'Boissons';
+  category: string;
   tagline: string;
   description: string;
   basePriceXof: bigint;
   ingredients: string[];
-  prepTimeMin: number;
+  prepTimeMin?: number;
   available: boolean;
   theme: MenuTheme;
   featured: boolean;
   tags: MenuHighlightTag[];
   watermarkWord: string;
-  image: string;
+  image: string | null;
   symbol: string;
+  optionGroups?: MenuOptionGroup[];
+}
+
+export interface MenuOptionGroup {
+  id: string;
+  name: string;
+  minSelect: number;
+  maxSelect: number;
+  isRequired: boolean;
+  options: Array<{
+    id: string;
+    name: string;
+    priceDeltaXof: bigint;
+    isAvailable: boolean;
+  }>;
 }
 
 /* Options pour les PLATS (restaurant généraliste) */

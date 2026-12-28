@@ -14,13 +14,19 @@ export function DrinkVisual({ item, size = 'hero', priority = false }: DrinkVisu
         className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl shadow-inner"
         style={{ backgroundColor: item.theme.bg }}
       >
-        <Image
-          src={item.image}
-          alt={item.name}
-          fill
-          sizes="64px"
-          className="object-cover"
-        />
+        {item.image ? (
+          <Image
+            src={item.image}
+            alt={item.name}
+            fill
+            sizes="64px"
+            className="object-cover"
+          />
+        ) : (
+          <span className="flex h-full items-center justify-center font-serif text-2xl text-white/80">
+            {item.symbol}
+          </span>
+        )}
       </div>
     );
   }
@@ -31,13 +37,15 @@ export function DrinkVisual({ item, size = 'hero', priority = false }: DrinkVisu
         className="relative h-48 w-full overflow-hidden rounded-3xl"
         style={{ backgroundColor: item.theme.bg }}
       >
-        <Image
-          src={item.image}
-          alt={item.name}
-          fill
-          sizes="(max-width: 768px) 100vw, 33vw"
-          className="object-cover transition-transform duration-500 group-hover:scale-105"
-        />
+        {item.image && (
+          <Image
+            src={item.image}
+            alt={item.name}
+            fill
+            sizes="(max-width: 768px) 100vw, 33vw"
+            className="object-cover transition-transform duration-500 group-hover:scale-105"
+          />
+        )}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent"
@@ -60,15 +68,17 @@ export function DrinkVisual({ item, size = 'hero', priority = false }: DrinkVisu
           boxShadow: `0 32px 90px rgba(0,0,0,0.48), 0 0 65px ${item.theme.glow}`,
         }}
       >
-        <Image
-          src={item.image}
-          alt={item.name}
-          fill
-          priority={priority}
-          quality={95}
-          sizes="(max-width: 640px) 288px, (max-width: 1024px) 384px, 410px"
-          className="object-cover transition-transform duration-700"
-        />
+        {item.image && (
+          <Image
+            src={item.image}
+            alt={item.name}
+            fill
+            priority={priority}
+            quality={95}
+            sizes="(max-width: 640px) 288px, (max-width: 1024px) 384px, 410px"
+            className="object-cover transition-transform duration-700"
+          />
+        )}
       </div>
     </div>
   );

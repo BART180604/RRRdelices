@@ -7,74 +7,43 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   ChevronLeft,
   ChevronRight,
-  Flame,
-  Sparkles,
   Check,
   Minus,
   Plus,
   ShoppingBag,
   Heart,
-  Bell,
   Loader2,
   Pause,
   Play,
 } from 'lucide-react';
 import {
-  MENU_ITEMS,
-  CATEGORIES,
-  SIDES,
-  SPICE_LEVELS,
-  SAUCES,
-  DISH_ADDONS,
-  SIZES,
-  SWEETNESS_LEVELS,
-  ICE_LEVELS,
-  ADDONS,
   formatXof,
-  type MenuHighlightTag,
 } from '@/data/menu';
+import { CatalogOptionsSelector, areCatalogOptionsValid } from '@/components/CatalogOptionsSelector';
+import {
+  toMenuItem,
+  useCatalogCategories,
+  useCatalogProduct,
+  useCatalogProducts,
+} from '@/lib/catalog';
 import { useCartStore } from '@/store/cart';
 import { useFavoritesStore } from '@/store/favorites';
 import { useToastStore } from '@/store/toast';
 import { useShowcaseStore } from '@/store/showcase';
 import { AmbientMoodEffect } from '@/components/AmbientMoodEffect';
-import { triggerFlyToCart } from '@/components/ProInteractions';
-import { DishReviewsDrawer } from '@/components/DishReviewsDrawer';
-
-const FILTER_TABS: { id: MenuHighlightTag; label: string; icon: typeof Sparkles }[] = [
-  { id: 'daily', label: 'Sélection du jour', icon: Sparkles },
-  { id: 'top_rated', label: 'À découvrir', icon: Flame },
-  { id: 'most_ordered', label: 'Incontournables', icon: Heart },
-];
+import { DiscoveryReveal, triggerFlyToCart } from '@/components/ProInteractions';
 
 interface SemiCircularMenuCarouselProps {
   mode?: 'landing' | 'menu-page';
 }
 
-export function SemiCircularMenuCarousel({
-  mode = 'landing',
-}: SemiCircularMenuCarouselProps) {
+export function SemiCircularMenuCarousel({ mode = 'landing' }: SemiCircularMenuCarouselProps) {
   const isMenuPage = mode === 'menu-page';
-
-  const [filter, setFilter] = useState<MenuHighlightTag>('daily');
   const [selectedCategory, setSelectedCategory] = useState<string>('Tout');
   const [activeIndex, setActiveIndex] = useState(0);
-
-  // Dish customization state
-  const [sideId, setSideId] = useState<string>('frites');
-  const [spice, setSpice] = useState<string>('Moyen');
-  const [sauce, setSauce] = useState<string>('Piquante');
-  const [selectedDishAddons, setSelectedDishAddons] = useState<string[]>([]);
-
-  // Drink customization state
-  const [sizeId, setSizeId] = useState<'S' | 'M' | 'L'>('M');
-  const [sweetness, setSweetness] = useState<string>('25%');
-  const [ice, setIce] = useState<string>('Normal');
-  const [selectedDrinkAddons, setSelectedDrinkAddons] = useState<string[]>([]);
-
+  const [selectedOptionIds, setSelectedOptionIds] = useState<string[]>([]);
   const [qty, setQty] = useState(1);
   const [btnState, setBtnState] = useState<'idle' | 'adding' | 'done'>('idle');
-  const [stockAlerts, setStockAlerts] = useState<string[]>([]);
   const [autoPlay, setAutoPlay] = useState(true);
   const [isHovered, setIsHovered] = useState(false);
   const pauseUntilRef = useRef<number>(0);
@@ -85,34 +54,55 @@ export function SemiCircularMenuCarousel({
   const toggleFavorite = useFavoritesStore((s) => s.toggleFavorite);
   const pushToast = useToastStore((s) => s.push);
   const setActiveTheme = useShowcaseStore((s) => s.setActiveTheme);
-
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem('trd-stock-alerts');
-      if (saved) setStockAlerts(JSON.parse(saved));
-    } catch {
-      /* stockage indisponible */
-    }
-  }, []);
-
-  const items = useMemo(() => {
-    if (isMenuPage) {
-      if (selectedCategory === 'Tout') return MENU_ITEMS;
-      return MENU_ITEMS.filter((item) => item.category === selectedCategory);
-    }
-    return MENU_ITEMS.filter((item) => item.tags.includes(filter));
-  }, [isMenuPage, selectedCategory, filter]);
+  const fallbackTheme = useShowcaseStore((s) => s.activeTheme);
+  const categoriesQuery = useCatalogCategories();
+  const productsQuery = useCatalogProducts(
+    isMenuPage && selectedCategory !== 'Tout' ? selectedCategory : undefined,
+  );
+  const items = useMemo(
+    () => (productsQuery.data ?? []).map(toMenuItem),
+    [productsQuery.data],
+  );
+  const categories = [
+    { id: 'Tout', label: 'Tout' },
+    ...(categoriesQuery.data ?? []).map((category) => ({
+      id: category.slug,
+      label: category.name,
+    })),
+  ];
 
   const safeIndex = items.length > 0 ? activeIndex % items.length : 0;
-  const item = items[safeIndex] ?? MENU_ITEMS[0];
-  const { theme } = item;
-  const isDish = item.kind === 'dish';
-  const isFav = favoriteIds.includes(item.id);
+  const item = items[safeIndex];
+  const productDetailQuery = useCatalogProduct(item?.slug ?? '');
+  const detailedItem = useMemo(
+    () => (productDetailQuery.data ? toMenuItem(productDetailQuery.data) : undefined),
+    [productDetailQuery.data],
+  );
+  const theme = item?.theme ?? fallbackTheme;
+  const isFav = item ? favoriteIds.includes(item.id) : false;
+  const optionGroups = detailedItem?.optionGroups ?? [];
+  const selectedOptions = optionGroups.flatMap((group) =>
+    group.options.filter((option) => selectedOptionIds.includes(option.id)),
+  );
+  const unitPriceXof =
+    (item?.basePriceXof ?? 0n) +
+    selectedOptions.reduce((sum, option) => sum + option.priceDeltaXof, 0n);
 
   // Synchronize the active dish theme with the entire landing page
   useEffect(() => {
-    setActiveTheme(theme);
-  }, [theme, setActiveTheme]);
+    if (item) setActiveTheme(theme);
+  }, [item, theme, setActiveTheme]);
+
+  useEffect(() => {
+    setActiveIndex(0);
+    setSelectedOptionIds([]);
+    setQty(1);
+  }, [selectedCategory]);
+
+  useEffect(() => {
+    setSelectedOptionIds([]);
+    setQty(1);
+  }, [item?.id]);
 
   // Automatic fluid cycling every 7 seconds unless user interacts, hovers or pauses
   useEffect(() => {
@@ -126,29 +116,6 @@ export function SemiCircularMenuCarousel({
 
   function markInteraction() {
     pauseUntilRef.current = Date.now() + 9000;
-  }
-
-  const unitPriceXof = useMemo(() => {
-    if (isDish) {
-      const sideDelta = SIDES.find((s) => s.id === sideId)?.deltaXof ?? 0n;
-      const addonsDelta = selectedDishAddons.reduce((acc, id) => {
-        const addon = DISH_ADDONS.find((a) => a.id === id);
-        return acc + (addon?.priceXof ?? 0n);
-      }, 0n);
-      return item.basePriceXof + sideDelta + addonsDelta;
-    }
-    const sizeDelta = SIZES.find((s) => s.id === sizeId)?.deltaXof ?? 0n;
-    const addonsDelta = selectedDrinkAddons.reduce((acc, id) => {
-      const addon = ADDONS.find((a) => a.id === id);
-      return acc + (addon?.priceXof ?? 0n);
-    }, 0n);
-    return item.basePriceXof + sizeDelta + addonsDelta;
-  }, [isDish, item.basePriceXof, sideId, selectedDishAddons, sizeId, selectedDrinkAddons]);
-
-  function handleFilterChange(next: MenuHighlightTag) {
-    markInteraction();
-    setFilter(next);
-    setActiveIndex(0);
   }
 
   function handleCategoryChange(cat: string) {
@@ -167,19 +134,8 @@ export function SemiCircularMenuCarousel({
     setActiveIndex((prev) => (prev + 1) % items.length);
   }
 
-  function toggleDishAddon(id: string) {
-    setSelectedDishAddons((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-    );
-  }
-
-  function toggleDrinkAddon(id: string) {
-    setSelectedDrinkAddons((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-    );
-  }
-
   function handleToggleFavorite() {
+    if (!item) return;
     const adding = !favoriteIds.includes(item.id);
     toggleFavorite(item.id);
     pushToast({
@@ -189,32 +145,27 @@ export function SemiCircularMenuCarousel({
     });
   }
 
-  function handleToggleStockAlert() {
-    const exists = stockAlerts.includes(item.id);
-    const next = exists
-      ? stockAlerts.filter((id) => id !== item.id)
-      : [...stockAlerts, item.id];
-    setStockAlerts(next);
-    try {
-      window.localStorage.setItem('trd-stock-alerts', JSON.stringify(next));
-    } catch {
-      /* stockage indisponible */
-    }
-    pushToast({
-      tone: exists ? 'info' : 'success',
-      title: exists ? 'Alerte désactivée' : 'Alerte disponibilité activée',
-      description: exists
-        ? `Vous ne serez plus notifié pour ${item.name}.`
-        : `${item.name} est mémorisé sur cet appareil (notifications serveur à venir).`,
-    });
-  }
-
   function handleAddToCart() {
-    if (!item.available || btnState !== 'idle') return;
+    if (
+      !item ||
+      !detailedItem?.available ||
+      productDetailQuery.isPending ||
+      productDetailQuery.isError ||
+      btnState !== 'idle'
+    ) {
+      return;
+    }
+    if (!areCatalogOptionsValid(optionGroups, selectedOptionIds)) {
+      pushToast({
+        tone: 'warning',
+        title: 'Options à vérifier',
+        description: 'Choisissez les options requises avant de continuer.',
+      });
+      return;
+    }
     setBtnState('adding');
     triggerFlyToCart(addBtnRef.current);
 
-    const sideLabel = SIDES.find((s) => s.id === sideId)?.label ?? sideId;
     window.setTimeout(() => {
       addLine({
         itemId: item.id,
@@ -222,10 +173,12 @@ export function SemiCircularMenuCarousel({
         name: item.name,
         symbol: item.symbol,
         themeBg: theme.bg,
-        size: isDish ? sideLabel : sizeId,
-        sweetness: isDish ? `Épices : ${spice}` : sweetness,
-        ice: isDish ? `Sauce : ${sauce}` : ice,
-        addons: isDish ? selectedDishAddons : selectedDrinkAddons,
+        optionIds: [...selectedOptionIds],
+        selectedOptions: selectedOptions.map((option) => ({
+          id: option.id,
+          name: option.name,
+          priceDeltaXof: option.priceDeltaXof,
+        })),
         unitPriceXof,
         quantity: qty,
       });
@@ -239,14 +192,76 @@ export function SemiCircularMenuCarousel({
     }, 320);
   }
 
+  if (productsQuery.isPending) {
+    return (
+      <section
+        id="notre-carte"
+        className="flex min-h-[50vh] items-center justify-center px-6 py-24 text-center text-white"
+        role="status"
+      >
+        <div className="w-full max-w-xl animate-pulse rounded-[2rem] border border-white/10 bg-white/[0.05] p-12 backdrop-blur-xl">
+          <div className="mx-auto h-8 w-40 rounded-full bg-white/10" />
+          <div className="mx-auto mt-4 h-4 w-64 max-w-full rounded-full bg-white/10" />
+          <p className="mt-6 text-xs text-white/60">Chargement de la carte…</p>
+        </div>
+      </section>
+    );
+  }
+
+  if (productsQuery.isError) {
+    return (
+      <section
+        id="notre-carte"
+        className="flex min-h-[50vh] items-center justify-center px-6 py-24 text-center text-white"
+      >
+        <div className="max-w-md rounded-[2rem] border border-red-200/15 bg-red-950/25 p-10 backdrop-blur-xl">
+          <h2 className="font-serif text-3xl font-semibold">La carte est momentanément indisponible</h2>
+          <p className="mt-3 text-sm text-white/65">Réessaie dans un instant.</p>
+          <button
+            type="button"
+            onClick={() => void productsQuery.refetch()}
+            className="mt-6 rounded-full border border-white/20 px-5 py-2.5 text-xs font-bold transition hover:bg-white/10"
+          >
+            Réessayer
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  if (!item) {
+    return (
+      <section
+        id="notre-carte"
+        className="flex min-h-[50vh] items-center justify-center px-6 py-24 text-center text-white"
+      >
+        <div className="max-w-md rounded-[2rem] border border-white/10 bg-white/[0.04] p-10 backdrop-blur-xl">
+          <h2 className="font-serif text-3xl font-semibold">
+            {isMenuPage ? 'Cette catégorie est vide' : 'La carte se prépare'}
+          </h2>
+          <p className="mt-3 text-sm text-white/65">
+            Les articles du catalogue apparaîtront ici dès qu’ils seront publiés.
+          </p>
+          {isMenuPage && selectedCategory !== 'Tout' && (
+            <button
+              type="button"
+              onClick={() => handleCategoryChange('Tout')}
+              className="mt-6 rounded-full border border-white/20 px-5 py-2.5 text-xs font-bold transition hover:bg-white/10"
+            >
+              Voir toutes les catégories
+            </button>
+          )}
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section
       id="notre-carte"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className={`relative overflow-hidden text-white transition-colors duration-700 ease-out ${
-        isMenuPage ? 'min-h-screen pb-28 pt-24 md:pb-16 md:pt-28' : 'py-20 md:py-28'
-      }`}
+      className={`relative overflow-hidden text-white transition-colors duration-700 ease-out ${isMenuPage ? 'min-h-screen pb-28 pt-24 md:pb-16 md:pt-28' : 'py-20 md:py-28'}`}
       style={
         isMenuPage
           ? {
@@ -271,106 +286,67 @@ export function SemiCircularMenuCarousel({
         {/* Top header row */}
         {!isMenuPage ? (
           <div className="flex flex-col items-center justify-between gap-6 text-center md:flex-row md:text-left">
-            <div>
-              <h2 className="font-serif text-3xl font-bold sm:text-4xl lg:text-5xl">
-                Notre carte
-              </h2>
+            <DiscoveryReveal>
+              <h2 className="font-serif text-3xl font-bold sm:text-4xl lg:text-5xl">Notre carte</h2>
               <p className="mt-2 max-w-md text-base text-white/80">
                 Choisissez un plat ou une boisson, puis personnalisez-le selon vos envies.
               </p>
-            </div>
+            </DiscoveryReveal>
 
-            <div
-              role="tablist"
-              aria-label="Filtrer la sélection"
-              className="inline-flex flex-wrap justify-center gap-2 rounded-full border border-white/20 bg-white/10 p-1.5 backdrop-blur-md"
-            >
-              {FILTER_TABS.map(({ id, label, icon: Icon }) => {
-                const active = filter === id;
-                return (
-                  <button
-                    key={id}
-                    role="tab"
-                    aria-selected={active}
-                    type="button"
-                    onClick={() => handleFilterChange(id)}
-                    className="relative inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition-colors"
-                    style={{
-                      color: active ? theme.accentText : 'rgba(255,255,255,0.9)',
-                    }}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="carouselFilterPill"
-                        transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-                        className="absolute inset-0 -z-10 rounded-full shadow-md"
-                        style={{ backgroundColor: theme.accent }}
-                      />
-                    )}
-                    <Icon className="h-3.5 w-3.5" />
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
-            </div>
           </div>
         ) : (
           <div className="mb-8 flex flex-col gap-5">
-            <div>
-              <h1 className="font-serif text-3xl font-bold sm:text-4xl lg:text-5xl">
-                La carte Triple R Délices
-              </h1>
+            <DiscoveryReveal>
+              <h1 className="font-serif text-3xl font-bold sm:text-4xl lg:text-5xl">La carte Triple R Délices</h1>
               <p className="mt-2 max-w-xl text-base text-white/80">
                 Parcourez nos catégories, ajoutez vos favoris et composez votre commande en un clic.
               </p>
-            </div>
+            </DiscoveryReveal>
 
             {/* Glassmorphic Category Pills on Mobile/Tablet */}
-            <div className="flex flex-wrap gap-2 lg:hidden">
-              {CATEGORIES.map((cat) => {
-                const active = selectedCategory === cat.id;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => handleCategoryChange(cat.id)}
-                    className="rounded-full border px-4 py-2 text-xs font-bold backdrop-blur-xl transition-all"
-                    style={
-                      active
-                        ? {
-                            backgroundColor: theme.accent,
-                            color: theme.accentText,
-                            borderColor: theme.accent,
-                          }
-                        : {
-                            backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                            color: 'rgba(255, 255, 255, 0.92)',
-                            borderColor: 'rgba(255, 255, 255, 0.25)',
-                          }
-                    }
-                  >
-                    {cat.label}
-                  </button>
-                );
-              })}
-            </div>
+            <DiscoveryReveal delay={0.1}>
+              <div className="flex flex-wrap gap-2 lg:hidden">
+                {categories.map((cat) => {
+                  const active = selectedCategory === cat.id;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => handleCategoryChange(cat.id)}
+                      className="rounded-full border px-4 py-2 text-xs font-bold backdrop-blur-xl transition-all"
+                      style={
+                        active
+                          ? {
+                              backgroundColor: theme.accent,
+                              color: theme.accentText,
+                              borderColor: theme.accent,
+                            }
+                          : {
+                              backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                              color: 'rgba(255,255,255,0.92)',
+                              borderColor: 'rgba(255,255,255,0.25)',
+                            }
+                      }
+                    >
+                      {cat.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </DiscoveryReveal>
           </div>
         )}
 
         {/* Main grid layout */}
-        <div
-          className={`grid grid-cols-1 items-center gap-10 lg:grid-cols-12 ${
-            isMenuPage ? 'mt-4' : 'mt-12'
-          }`}
-        >
+        <div className={`grid grid-cols-1 items-center gap-10 lg:grid-cols-12 ${isMenuPage ? 'mt-4' : 'mt-12'}`}>
           {/* Left Column: Glassmorphic categories (on /menu) + Product Story */}
-          <div className="order-2 flex flex-col items-center text-center lg:order-1 lg:col-span-3 lg:items-start lg:text-left">
+          <DiscoveryReveal
+            variant="left"
+            className="order-2 flex flex-col items-center text-center lg:order-1 lg:col-span-3 lg:items-start lg:text-left"
+          >
             {isMenuPage && (
-              <div
-                aria-label="Catégories"
-                className="mb-7 hidden flex-wrap gap-2 lg:flex"
-              >
-                {CATEGORIES.map((cat) => {
+              <div aria-label="Catégories" className="mb-7 hidden flex-wrap gap-2 lg:flex">
+                {categories.map((cat) => {
                   const active = selectedCategory === cat.id;
                   return (
                     <button
@@ -411,12 +387,7 @@ export function SemiCircularMenuCarousel({
                     : 'border-amber-300/45 bg-amber-500/25 text-amber-100'
                 }`}
               >
-                <span
-                  aria-hidden="true"
-                  className={`h-2 w-2 rounded-full ${
-                    item.available ? 'bg-emerald-300' : 'bg-amber-300'
-                  }`}
-                />
+                <span aria-hidden="true" className={`h-2 w-2 rounded-full ${item.available ? 'bg-emerald-300' : 'bg-amber-300'}`} />
                 <span>{item.available ? 'Disponible' : 'Indisponible'}</span>
               </span>
               <button
@@ -426,13 +397,8 @@ export function SemiCircularMenuCarousel({
                 aria-pressed={isFav}
                 className="flex h-8 w-8 items-center justify-center rounded-full border border-white/30 bg-white/10 backdrop-blur-md transition hover:scale-110 active:scale-95"
               >
-                <Heart
-                  className={`h-4 w-4 transition-colors ${
-                    isFav ? 'fill-[#E91E63] text-[#E91E63]' : 'text-white'
-                  }`}
-                />
+                <Heart className={`h-4 w-4 transition-colors ${isFav ? 'fill-[#E91E63] text-[#E91E63]' : 'text-white'}`} />
               </button>
-              <DishReviewsDrawer itemId={item.id} itemName={item.name} theme={theme} />
             </div>
 
             <AnimatePresence mode="wait">
@@ -444,33 +410,22 @@ export function SemiCircularMenuCarousel({
                 transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
                 className="flex flex-col items-center lg:items-start"
               >
-                <h3 className="mt-3 font-serif text-3xl font-bold leading-tight sm:text-4xl">
-                  {item.name}
-                </h3>
-                <p className="mt-4 max-w-sm text-base leading-relaxed text-white/85">
-                  {item.description}
-                </p>
+                <h3 className="mt-3 font-serif text-3xl font-bold leading-tight sm:text-4xl">{item.name}</h3>
+                <p className="mt-4 max-w-sm text-base leading-relaxed text-white/85">{item.description}</p>
               </motion.div>
             </AnimatePresence>
 
             <div className="mt-4 flex flex-wrap justify-center gap-2 lg:justify-start">
               {item.ingredients.map((ing) => (
-                <span
-                  key={ing}
-                  className="rounded-full border border-white/25 bg-white/10 px-3 py-1 text-xs font-medium"
-                >
+                <span key={ing} className="rounded-full border border-white/25 bg-white/10 px-3 py-1 text-xs font-medium">
                   {ing}
                 </span>
               ))}
             </div>
 
             <div className="mt-6 flex items-baseline gap-2">
-              <span className="text-xs font-semibold text-white/70">
-                À partir de
-              </span>
-              <span className="text-3xl font-black tracking-tight">
-                {formatXof(item.basePriceXof)}
-              </span>
+              <span className="text-xs font-semibold text-white/70">À partir de</span>
+              <span className="text-3xl font-black tracking-tight">{formatXof(item.basePriceXof)}</span>
             </div>
 
             <div className="mt-5 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
@@ -481,19 +436,20 @@ export function SemiCircularMenuCarousel({
                 Voir la fiche
               </Link>
               {!isMenuPage && (
-                <Link
-                  href="/menu"
-                  className="text-xs font-semibold text-white/90 underline underline-offset-4 hover:text-white"
-                >
+                <Link href="/menu" className="text-xs font-semibold text-white/90 underline underline-offset-4 hover:text-white">
                   Voir toute la carte
                 </Link>
               )}
             </div>
-          </div>
+          </DiscoveryReveal>
 
           {/* Center: Featured photo + semi-circular arc carousel */}
           <div className="order-1 flex flex-col items-center lg:order-2 lg:col-span-5">
-            <div className="relative flex h-[310px] w-[310px] items-center justify-center sm:h-[400px] sm:w-[400px] lg:h-[450px] lg:w-[450px]">
+            <DiscoveryReveal
+              as="div"
+              variant="image"
+              className="relative flex h-[310px] w-[310px] items-center justify-center sm:h-[400px] sm:w-[400px] lg:h-[450px] lg:w-[450px]"
+            >
               <div
                 aria-hidden="true"
                 className="absolute inset-2 rounded-full blur-3xl transition-all duration-700"
@@ -506,16 +462,22 @@ export function SemiCircularMenuCarousel({
                   boxShadow: `0 32px 90px rgba(0,0,0,0.52), 0 0 70px ${theme.glow}`,
                 }}
               >
-                <Image
-                  key={item.id}
-                  src={item.image}
-                  alt={item.name}
-                  fill
-                  priority
-                  quality={95}
-                  sizes="(max-width: 640px) 288px, (max-width: 1024px) 384px, 420px"
-                  className="animate-subtle-reveal object-cover transition-transform duration-700 ease-out group-hover:scale-110"
-                />
+                {item.image ? (
+                  <Image
+                    key={item.id}
+                    src={item.image}
+                    alt={item.name}
+                    fill
+                    priority
+                    quality={95}
+                    sizes="(max-width: 640px) 288px, (max-width: 1024px) 384px, 420px"
+                    className="animate-subtle-reveal object-cover transition-transform duration-700 ease-out group-hover:scale-110"
+                  />
+                ) : (
+                  <span className="flex h-full items-center justify-center font-serif text-8xl text-white/75">
+                    {item.symbol}
+                  </span>
+                )}
               </div>
               {/* Floating favorite button on photo */}
               <button
@@ -524,13 +486,9 @@ export function SemiCircularMenuCarousel({
                 aria-label={isFav ? 'Retirer des favoris' : 'Ajouter aux favoris'}
                 className="absolute right-6 top-6 flex h-11 w-11 items-center justify-center rounded-full border border-white/30 bg-black/45 backdrop-blur-md transition hover:scale-110 active:scale-95"
               >
-                <Heart
-                  className={`h-5 w-5 transition-colors ${
-                    isFav ? 'fill-[#E91E63] text-[#E91E63]' : 'text-white'
-                  }`}
-                />
+                <Heart className={`h-5 w-5 transition-colors ${isFav ? 'fill-[#E91E63] text-[#E91E63]' : 'text-white'}`} />
               </button>
-            </div>
+            </DiscoveryReveal>
 
             {/* Semi-circular arc selector */}
             <div className="relative -mt-4 flex w-full max-w-lg flex-col items-center">
@@ -560,14 +518,13 @@ export function SemiCircularMenuCarousel({
                         backgroundColor: entry.theme.bgDark,
                       }}
                     >
-                      <Image
-                        src={entry.image}
-                        alt={entry.shortName}
-                        fill
-                        quality={90}
-                        sizes="72px"
-                        className="object-cover"
-                      />
+                      {entry.image ? (
+                        <Image src={entry.image} alt={entry.shortName} fill quality={90} sizes="72px" className="object-cover" />
+                      ) : (
+                        <span className="flex h-full items-center justify-center font-serif text-lg text-white/80">
+                          {entry.symbol}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -583,9 +540,7 @@ export function SemiCircularMenuCarousel({
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
-                  <span className="text-xs font-semibold text-white/85">
-                    {item.shortName}
-                  </span>
+                  <span className="text-xs font-semibold text-white/85">{item.shortName}</span>
                   <button
                     type="button"
                     onClick={handleNext}
@@ -597,19 +552,11 @@ export function SemiCircularMenuCarousel({
                   <button
                     type="button"
                     onClick={() => setAutoPlay((v) => !v)}
-                    aria-label={
-                      autoPlay
-                        ? 'Mettre en pause le défilement automatique'
-                        : 'Reprendre le défilement automatique'
-                    }
+                    aria-label={autoPlay ? 'Mettre en pause le défilement automatique' : 'Reprendre le défilement automatique'}
                     title={autoPlay ? 'Pause' : 'Lecture'}
                     className="flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-white/10 backdrop-blur-md transition hover:bg-white/20"
                   >
-                    {autoPlay ? (
-                      <Pause className="h-3.5 w-3.5" />
-                    ) : (
-                      <Play className="h-3.5 w-3.5" />
-                    )}
+                    {autoPlay ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                   </button>
                 </div>
               )}
@@ -617,7 +564,9 @@ export function SemiCircularMenuCarousel({
           </div>
 
           {/* Right: Adaptive Glassmorphic Customization Panel (DISH vs DRINK) */}
-          <aside
+          <DiscoveryReveal
+            as="aside"
+            variant="right"
             className="order-3 rounded-3xl border p-5 shadow-2xl backdrop-blur-xl transition-colors duration-700 lg:col-span-4"
             style={{
               backgroundColor: theme.glassBg,
@@ -626,292 +575,33 @@ export function SemiCircularMenuCarousel({
           >
             <div className="mb-4 flex items-center justify-between">
               <h4 className="text-xs font-black tracking-[0.18em] uppercase">
-                {isDish ? 'Composer votre assiette' : 'Personnaliser la boisson'}
+                Personnaliser votre sélection
               </h4>
-              <span className="text-[11px] font-medium text-white/65">
-                Prix démo
-              </span>
+              <span className="text-[11px] font-medium text-white/65">Options du catalogue</span>
             </div>
-
-            {isDish ? (
-              <>
-                <div className="mb-3.5">
-                  <p className="mb-2 text-[11px] font-semibold text-white/75">
-                    Accompagnement
-                  </p>
-                  <div className="grid grid-cols-2 gap-2">
-                    {SIDES.map((s) => {
-                      const active = sideId === s.id;
-                      return (
-                        <button
-                          key={s.id}
-                          type="button"
-                          onClick={() => setSideId(s.id)}
-                          className="rounded-xl border px-2.5 py-2 text-left text-xs font-semibold transition-all"
-                          style={
-                            active
-                              ? {
-                                  backgroundColor: theme.accent,
-                                  color: theme.accentText,
-                                  borderColor: theme.accent,
-                                }
-                              : {
-                                  backgroundColor: 'rgba(255,255,255,0.06)',
-                                  color: 'rgba(255,255,255,0.9)',
-                                  borderColor: 'rgba(255,255,255,0.16)',
-                                }
-                          }
-                        >
-                          <div>{s.label}</div>
-                          {s.deltaXof > 0n && (
-                            <div className="text-[10px] opacity-80">
-                              +{formatXof(s.deltaXof)}
-                            </div>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="mb-3.5">
-                  <p className="mb-2 text-[11px] font-semibold text-white/75">
-                    Niveau d’épices
-                  </p>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {SPICE_LEVELS.map((lvl) => (
-                      <button
-                        key={lvl}
-                        type="button"
-                        onClick={() => setSpice(lvl)}
-                        className="rounded-lg border py-1.5 text-xs font-bold transition-all"
-                        style={
-                          spice === lvl
-                            ? {
-                                backgroundColor: theme.accent,
-                                color: theme.accentText,
-                                borderColor: theme.accent,
-                              }
-                            : {
-                                backgroundColor: 'rgba(255,255,255,0.06)',
-                                color: 'rgba(255,255,255,0.85)',
-                                borderColor: 'rgba(255,255,255,0.16)',
-                              }
-                        }
-                      >
-                        {lvl}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="mb-3.5">
-                  <p className="mb-2 text-[11px] font-semibold text-white/75">
-                    Sauce au choix
-                  </p>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {SAUCES.map((sc) => (
-                      <button
-                        key={sc}
-                        type="button"
-                        onClick={() => setSauce(sc)}
-                        className="rounded-lg border py-1.5 text-xs font-semibold transition-all"
-                        style={
-                          sauce === sc
-                            ? {
-                                backgroundColor: theme.accent,
-                                color: theme.accentText,
-                                borderColor: theme.accent,
-                              }
-                            : {
-                                backgroundColor: 'rgba(255,255,255,0.06)',
-                                color: 'rgba(255,255,255,0.85)',
-                                borderColor: 'rgba(255,255,255,0.16)',
-                              }
-                        }
-                      >
-                        {sc}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="mb-4 space-y-1.5">
-                  <p className="text-[11px] font-semibold text-white/75">
-                    Suppléments
-                  </p>
-                  {DISH_ADDONS.map((addon) => {
-                    const checked = selectedDishAddons.includes(addon.id);
-                    return (
-                      <button
-                        key={addon.id}
-                        type="button"
-                        onClick={() => toggleDishAddon(addon.id)}
-                        className="flex w-full items-center justify-between rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs transition hover:bg-white/10"
-                      >
-                        <span className="flex items-center gap-2">
-                          <span
-                            className="flex h-4 w-4 items-center justify-center rounded border"
-                            style={
-                              checked
-                                ? {
-                                    backgroundColor: theme.accent,
-                                    color: theme.accentText,
-                                    borderColor: theme.accent,
-                                  }
-                                : { borderColor: 'rgba(255,255,255,0.4)' }
-                            }
-                          >
-                            {checked && <Check className="h-3 w-3" />}
-                          </span>
-                          <span className="font-medium">{addon.label}</span>
-                        </span>
-                        <span className="text-[11px] font-semibold text-white/80">
-                          +{formatXof(addon.priceXof)}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </>
+            {productDetailQuery.isPending ? (
+              <p role="status" className="text-xs text-white/55">
+                Chargement des options…
+              </p>
+            ) : productDetailQuery.isError ? (
+              <div role="alert" className="space-y-2 text-xs text-amber-100/80">
+                <p>Les options de cet article n’ont pas pu être chargées.</p>
+                <button
+                  type="button"
+                  onClick={() => void productDetailQuery.refetch()}
+                  className="underline underline-offset-2"
+                >
+                  Réessayer
+                </button>
+              </div>
             ) : (
-              <>
-                <div className="mb-3.5">
-                  <p className="mb-2 text-[11px] font-semibold text-white/75">
-                    Taille
-                  </p>
-                  <div className="grid grid-cols-3 gap-2">
-                    {SIZES.map((s) => {
-                      const active = sizeId === s.id;
-                      return (
-                        <button
-                          key={s.id}
-                          type="button"
-                          onClick={() => setSizeId(s.id)}
-                          className="rounded-xl border px-2 py-2 text-center transition-all"
-                          style={
-                            active
-                              ? {
-                                  backgroundColor: theme.accent,
-                                  color: theme.accentText,
-                                  borderColor: theme.accent,
-                                }
-                              : {
-                                  backgroundColor: 'rgba(255,255,255,0.06)',
-                                  color: 'rgba(255,255,255,0.85)',
-                                  borderColor: 'rgba(255,255,255,0.16)',
-                                }
-                          }
-                        >
-                          <div className="text-xs font-extrabold">{s.label}</div>
-                          <div className="text-[10px] opacity-80">{s.volume}</div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="mb-3.5 grid grid-cols-2 gap-3">
-                  <div>
-                    <p className="mb-2 text-[11px] font-semibold text-white/75">
-                      Sucre
-                    </p>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {SWEETNESS_LEVELS.map((lvl) => (
-                        <button
-                          key={lvl}
-                          type="button"
-                          onClick={() => setSweetness(lvl)}
-                          className="rounded-lg border py-1.5 text-[11px] font-bold transition-all"
-                          style={
-                            sweetness === lvl
-                              ? {
-                                  backgroundColor: theme.accent,
-                                  color: theme.accentText,
-                                  borderColor: theme.accent,
-                                }
-                              : {
-                                  backgroundColor: 'rgba(255,255,255,0.06)',
-                                  color: 'rgba(255,255,255,0.85)',
-                                  borderColor: 'rgba(255,255,255,0.16)',
-                                }
-                          }
-                        >
-                          {lvl}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div>
-                    <p className="mb-2 text-[11px] font-semibold text-white/75">
-                      Glaçons
-                    </p>
-                    <div className="grid grid-cols-1 gap-1.5">
-                      {ICE_LEVELS.map((lvl) => (
-                        <button
-                          key={lvl}
-                          type="button"
-                          onClick={() => setIce(lvl)}
-                          className="rounded-lg border py-1 text-[11px] font-bold transition-all"
-                          style={
-                            ice === lvl
-                              ? {
-                                  backgroundColor: theme.accent,
-                                  color: theme.accentText,
-                                  borderColor: theme.accent,
-                                }
-                              : {
-                                  backgroundColor: 'rgba(255,255,255,0.06)',
-                                  color: 'rgba(255,255,255,0.85)',
-                                  borderColor: 'rgba(255,255,255,0.16)',
-                                }
-                          }
-                        >
-                          {lvl}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mb-4 space-y-1.5">
-                  <p className="text-[11px] font-semibold text-white/75">
-                    Touches fraîches
-                  </p>
-                  {ADDONS.map((addon) => {
-                    const checked = selectedDrinkAddons.includes(addon.id);
-                    return (
-                      <button
-                        key={addon.id}
-                        type="button"
-                        onClick={() => toggleDrinkAddon(addon.id)}
-                        className="flex w-full items-center justify-between rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs transition hover:bg-white/10"
-                      >
-                        <span className="flex items-center gap-2">
-                          <span
-                            className="flex h-4 w-4 items-center justify-center rounded border"
-                            style={
-                              checked
-                                ? {
-                                    backgroundColor: theme.accent,
-                                    color: theme.accentText,
-                                    borderColor: theme.accent,
-                                  }
-                                : { borderColor: 'rgba(255,255,255,0.4)' }
-                            }
-                          >
-                            {checked && <Check className="h-3 w-3" />}
-                          </span>
-                          <span className="font-medium">{addon.label}</span>
-                        </span>
-                        <span className="text-[11px] font-semibold text-white/80">
-                          +{formatXof(addon.priceXof)}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </>
+              <CatalogOptionsSelector
+                groups={optionGroups}
+                selectedOptionIds={selectedOptionIds}
+                onChange={setSelectedOptionIds}
+                theme={theme}
+                disabled={!item.available || !detailedItem?.available}
+              />
             )}
 
             <div className="flex items-center gap-2.5">
@@ -941,7 +631,12 @@ export function SemiCircularMenuCarousel({
                     type="button"
                     layout
                     onClick={handleAddToCart}
-                    disabled={btnState === 'adding'}
+                    disabled={
+                      btnState === 'adding' ||
+                      productDetailQuery.isPending ||
+                      productDetailQuery.isError ||
+                      !detailedItem?.available
+                    }
                     className="flex flex-1 items-center justify-center gap-2 rounded-full px-4 py-3 text-xs font-extrabold tracking-wide uppercase shadow-lg transition-colors duration-300 active:scale-95"
                     style={{
                       backgroundColor: btnState === 'done' ? '#15803d' : theme.accent,
@@ -964,21 +659,14 @@ export function SemiCircularMenuCarousel({
                   </motion.button>
                 </>
               ) : (
-                <button
-                  type="button"
-                  onClick={handleToggleStockAlert}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-full border border-amber-200/60 bg-amber-500/25 px-4 py-3 text-xs font-bold text-amber-50 backdrop-blur-md transition hover:bg-amber-500/35"
+                <span
+                  className="flex flex-1 items-center justify-center gap-2 rounded-full border border-amber-200/40 bg-amber-500/15 px-4 py-3 text-xs font-bold text-amber-50"
                 >
-                  <Bell className="h-4 w-4" />
-                  <span>
-                    {stockAlerts.includes(item.id)
-                      ? 'Alerte disponibilité activée'
-                      : 'Me prévenir au retour en stock'}
-                  </span>
-                </button>
+                  Indisponible à la commande
+                </span>
               )}
             </div>
-          </aside>
+          </DiscoveryReveal>
         </div>
       </div>
     </section>

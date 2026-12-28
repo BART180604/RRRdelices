@@ -1,6 +1,8 @@
 # TODO — LOT 3 : Catalogue & site public (Triple R Délices)
 
-> **Statut** : organisé, **non commencé**.
+> **Statut** : en cours — lecture publique, parcours client, API admin catalogue et
+> onglet staff de gestion sont implémentés ; revue authentifiée et critères de
+> sortie LOT 3 restent à finaliser.
 > **Dépendance** : LOT 1 (implémenté et vérifié) et LOT 2 (implémenté, revue
 > effectuée — voir `agents/PROJECT_STATUS.md` ; validation propriétaire du
 > LOT 2 **À CONFIRMER** avant toute publication).
@@ -40,37 +42,37 @@
 
 | # | Tâche | Détail | Critère d'acceptation |
 |---|-------|--------|----------------------|
-| 2.1 | Vérifier les permissions seedées | `catalog:write` et `catalog:availability:write` déjà présentes dans la migration LOT 2 — vérifier leur présence en base et leur attribution aux rôles appropriés (OWNER ; MANAGER **À CONFIRMER**). | Requête de vérification exécutée ; écarts documentés. |
-| 2.2 | Routes admin protégées | Chaque route §2.6 derrière `requirePermission` (pré-handler LOT 2). | Test 403 sans permission ; 200 avec. |
+| 2.1 | Vérifier les permissions seedées | Requête locale en lecture seule : les deux permissions existent et sont attribuées à `OWNER`. Elles ne sont pas attribuées à `MANAGER` ; cette attribution reste **À CONFIRMER**. | Vérifié ; aucun changement de rôle appliqué. |
+| 2.2 | Routes admin protégées | Chaque route §2.6 derrière `requirePermission` (pré-handler LOT 2). | Tests 401/403 sans permission et succès avec permission sur une mutation. |
 
 ## 3. API catalogue public (`API_CONTRACTS.md` §2.5)
 
 | # | Tâche | Détail | Critère d'acceptation |
 |---|-------|--------|----------------------|
-| 3.1 | `GET /catalog/categories` | Catégories actives seules, triées `position`. | 200 ; seules les `is_active` renvoyées. |
-| 3.2 | `GET /catalog/products` | Filtres `category` (slug) et `available` ; tri `(position)` ; produits actifs uniquement. | 200 ; filtres testés. |
-| 3.3 | `GET /catalog/products/:slug` | Détail + groupes + options (`min_select`/`max_select`/`position`). | 200 ; `404` neutre si absent **ou inactif** (pas d'information sur l'existence). |
-| 3.4 | Montants en chaînes | `basePriceXof`, `priceDeltaXof` en chaînes entières `^\d+$` + `currencyCode: "XOF"` informatif ; aucun nombre flottant dans la réponse. | Test de format ; aucun `float` dans le payload. |
+| 3.1 | `GET /catalog/categories` | Catégories actives seules, triées `position`. | Implémenté et testé. |
+| 3.2 | `GET /catalog/products` | Filtres `category` (slug) et `available` ; tri `(position)` ; produits actifs uniquement. | Implémenté et testé via route injectée. |
+| 3.3 | `GET /catalog/products/:slug` | Détail + groupes + options (`min_select`/`max_select`/`position`). | Implémenté ; 404 neutre et groupes/options couverts par tests. |
+| 3.4 | Montants en chaînes | `basePriceXof`, `priceDeltaXof` en chaînes entières `^\d+$` + `currencyCode: "XOF"` informatif ; aucun nombre flottant dans la réponse. | Implémenté ; prix sérialisés en chaînes dans les tests. |
 | 3.5 | Aucune donnée commerciale inventée | Horaires, zones, frais : jamais inventés ici (sortent de `RestaurantConfig` / décisions à confirmer). | Revue du code. |
 
 ## 4. API catalogue admin (`API_CONTRACTS.md` §2.6)
 
 | # | Tâche | Détail | Critère d'acceptation |
 |---|-------|--------|----------------------|
-| 4.1 | CRUD catégories | `POST/PATCH /admin/catalog/categories` — `catalog:write`. | Tests création/modification/403. |
-| 4.2 | CRUD produits | `POST/PATCH /admin/catalog/products...` — `catalog:write`. | Idem. |
-| 4.3 | Groupes et options | `POST/PATCH /admin/catalog/products/:id/options...` — `catalog:write`. | `CHECK min<=max` testé (422). |
-| 4.4 | Disponibilité | `POST /admin/catalog/products/:id/availability` — `catalog:availability:write`. | Test : bascule `is_available` reflétée côté public. |
-| 4.5 | Validation des prix | `basePriceXof`/`priceDeltaXof` : chaînes `^\d+$`, `BigInt >= 0` ; rejet des décimaux/négatifs/non-numériques (422). | Tests des cas invalides. |
-| 4.6 | Audit | Écritures sensibles tracées dans `AuditLog` (sans secret/PII superflu), selon le pattern LOT 2. | Ligne d'audit présente après mutation. |
+| 4.1 | CRUD catégories | `POST/PATCH /admin/catalog/categories` — `catalog:write`. | Tests création/modification, mutation autorisée et accès refusé. |
+| 4.2 | CRUD produits | `POST/PATCH /admin/catalog/products...` — `catalog:write`. | Tests service de création/modification et validation XOF. |
+| 4.3 | Groupes et options | `POST/PATCH /admin/catalog/products/:id/options...` — `catalog:write`. | Validation des bornes `minSelect <= maxSelect` (422) testée ; création de groupe couverte. |
+| 4.4 | Disponibilité | `POST /admin/catalog/products/:id/availability` — `catalog:availability:write`. | Permission dédiée, mutation et audit testés ; lecture publique après mutation à valider en intégration. |
+| 4.5 | Validation des prix | `basePriceXof`/`priceDeltaXof` : chaînes `^\d+$`, `BigInt >= 0` ; rejet des décimaux/négatifs/non-numériques (422). | Tests décimal, négatif, vide et dépassement de BIGINT. |
+| 4.6 | Audit | Écritures sensibles tracées dans `AuditLog` (sans secret/PII superflu), selon le pattern LOT 2. | Tests des snapshots d'audit de création, modification et disponibilité. |
 
 ## 5. Cache Redis (accélérateur facultatif)
 
 | # | Tâche | Détail | Critère d'acceptation |
 |---|-------|--------|----------------------|
-| 5.1 | Cache lecture publique | TTL court (60 s proposé, **À CONFIRMER**), préfixe `cache:` (jamais `idem:`). | Clés visibles avec préfixe `cache:`. |
-| 5.2 | Invalidation | Tout `POST/PATCH` admin invalide les entrées catalogue concernées. | Test : mutation → lecture publique à jour (pas d'attente TTL). |
-| 5.3 | Redis absent = dégradé | Sans Redis, les endpoints fonctionnent sans cache (pattern LOT 1). | Test avec Redis arrêté : 200 sans erreur. |
+| 5.1 | Cache lecture publique | Aucun cache Redis catalogue n'est ajouté ; les routes lisent PostgreSQL directement. | Aucun cache serveur à invalider. |
+| 5.2 | Invalidation | Les mutations staff invalident les requêtes TanStack Query côté frontend ; il n'y a pas de cache catalogue serveur. | Implémenté côté frontend ; vérification UI authentifiée en attente. |
+| 5.3 | Redis absent = dégradé | Le catalogue ne dépend pas de Redis. | Test d'indisponibilité Redis à exécuter. |
 
 ## 6. Seed de démo
 
@@ -84,13 +86,14 @@
 
 | # | Tâche | Détail | Critère d'acceptation |
 |---|-------|--------|----------------------|
-| 7.1 | Installer TanStack Query | Décision validée (Zustand + TanStack Query) ; présent dans le plan mais **absent de `package.json`** aujourd'hui. Justification : cache/état serveur partagé entre pages menu/recherche/fiche. | Dépendance ajoutée + `QueryClientProvider` monté. |
-| 7.2 | Client API catalogue | Helper sous `frontend/src/lib/` (`NEXT_PUBLIC_API_URL`, pattern de `auth-api.ts`), types des réponses. | Types partagés, pas de `any`. |
-| 7.3 | Alimenter les pages existantes | Remplacer la lecture de `src/data/menu.ts` (données statiques) par l'API pour : `/menu`, `/menu/[slug]`, `/search`, accueil (carrousel). `menu.ts` conservé comme fallback explicite **ou** supprimé — choix à documenter (ne pas présenter des données statiques comme réelles). | Menu affiché = contenu de la base de test. |
-| 7.4 | États UI | Chargement (squelettes), erreur (message + retry), vide (catégorie vide), succès sur chaque page branchée. | Les 4 états démontrés (test ou revue manuelle). |
+| 7.1 | Installer TanStack Query | Décision validée (Zustand + TanStack Query) ; présent dans le plan mais **absent de `package.json`** aujourd'hui. Justification : cache/état serveur partagé entre pages menu/recherche/fiche. | Implémenté ; provider monté dans le shell client. |
+| 7.2 | Client API catalogue | Helper sous `frontend/src/lib/` (`NEXT_PUBLIC_API_URL`, pattern de `auth-api.ts`), types des réponses. | Implémenté avec types explicites. |
+| 7.3 | Alimenter les pages existantes | Remplacer la lecture de `src/data/menu.ts` (données statiques) par l'API pour : `/menu`, `/menu/[slug]`, `/search`, accueil (carrousel). `menu.ts` conservé comme fallback explicite **ou** supprimé — choix à documenter (ne pas présenter des données statiques comme réelles). | Implémenté pour le menu, fiche, recherche et carrousel landing ; visuels statiques du menu ne servent plus de source commerciale. |
+| 7.4 | États UI | Chargement (squelettes), erreur (message + retry), vide (catégorie vide), succès sur chaque page branchée. | Implémenté sur menu, fiche et recherche ; revue visuelle et E2E restent à exécuter. |
 | 7.5 | Montants | Chaînes entières depuis l'API → formatage à l'affichage ; aucun calcul flottant (`BigInt.parse` si calcul nécessaire). | Aucun `parseFloat`/`Number()` sur un prix. |
 | 7.6 | Composants existants | Réutiliser `SemiCircularMenuCarousel`, `DishReviewsDrawer`, `DrinkVisual`, `BottomNav`… ; ne pas refondre l'identité visuelle existante. | Pas de refonte non demandée. |
-| 7.7 | Disponibilité | Badge « indisponible » sur produit `is_available = false` ; action de commande bloquée côté UI **et** côté backend (LOT 4). | Bascule admin reflétée après invalidation cache. |
+| 7.7 | Disponibilité | Badge « indisponible » sur produit `is_available = false` ; action de commande bloquée côté UI **et** côté backend (LOT 4). | Blocage UI/API présent ; invalidation cache non concernée (pas de cache catalogue ajouté). |
+| 7.8 | Console staff catalogue | Onglet protégé par `catalog:write` ; catégories, produits, groupes/options et disponibilité utilisent l'API admin. | Implémenté ; revue navigateur avec session Owner à exécuter. |
 
 ## 8. Écrans et maquettes
 
@@ -111,7 +114,7 @@
 
 | # | Test | Attendu |
 |---|------|---------|
-| 10.1 | `GET` public sans produit/avec produits | 200 ; forme exacte des payloads. |
+| 10.1 | `GET` public sans produit/avec produits et catégories | 200 ; forme exacte des payloads. |
 | 10.2 | `404` produit inactif | Neutre, aucune fuite d'existence. |
 | 10.3 | Prix en chaînes | `^\d+$`, aucun flottant. |
 | 10.4 | Rejet prix invalide (décimal, négatif, vide) | 422. |
@@ -141,19 +144,18 @@
 | Droits/provenance des images (`references/`, `public/images/`) | Haute | Qualifier avant publication ; placeholders sinon. |
 | Prix réels inconnus | Moyenne | Seed démo marqué ; placeholders `À CONFIRMER`. |
 | Double source de vérité (statique + API) | Haute | Retirer ou clairement marquer `menu.ts` comme fallback ; jamais présenté comme réel. |
-| Cache servant du contenu périmé | Moyenne | TTL court + invalidation systématique sur mutation. |
+| Cache catalogue futur servant du contenu périmé | Moyenne | Aucun cache serveur actuellement ; si ajouté, prévoir TTL et invalidation avant activation. |
 | Ajout de dépendance (TanStack Query) | Faible | Décision déjà validée ; justifiée en §7.1. |
 | Sur-animation | Faible | Revue skills §9 ; ne pas refondre l'existant. |
 
 ## 13. Ordre d'exécution recommandé (micro-tâches)
 
-1. Migration catalogue (modèle + `CHECK` + index) → tests de contraintes
-2. API publique (3 endpoints + formats) → tests publics
-3. API admin (RBAC + validation + invalidation cache) → tests admin
-4. Seed démo idempotent
-5. Frontend : TanStack Query → client API → brancher `/menu`, `/menu/[slug]`, `/search`, accueil → états UI
-6. Revue skills + accessibilité + responsive
-7. `git status`, suite de tests complète, mise à jour `agents/PROJECT_STATUS.md`
+1. Modèle/migration catalogue → vérification sur base vierge et tests de contraintes (en attente)
+2. API publique et admin (RBAC, validation, audit) → implémentées ; tests ciblés au vert
+3. Console staff catalogue → implémentée ; revue navigateur authentifiée à exécuter
+4. Seed démo → script présent ; idempotence à vérifier sans toucher à la base persistante
+5. Revue skills + accessibilité + responsive
+6. Tests d'intégration, critères de disponibilité/Redis, puis mise à jour du statut
 
 ---
 

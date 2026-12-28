@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import Image from 'next/image';
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
@@ -120,6 +121,7 @@ function getStepperIndex(step: AuthStep): number {
 }
 
 export function AuthExperience({ initialMode = 'login' }: AuthExperienceProps) {
+  const queryClient = useQueryClient();
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [step, setStep] = useState<AuthStep>('welcome');
   const [direction, setDirection] = useState(1);
@@ -215,11 +217,12 @@ export function AuthExperience({ initialMode = 'login' }: AuthExperienceProps) {
     }
     goToStep('checking', 1);
     try {
-      await verifyCustomerOtp({
+      const profile = await verifyCustomerOtp({
         email,
         code: otp.replace(/\D/g, ''),
         purpose: mode,
       });
+      queryClient.setQueryData(['customer', 'profile'], profile);
       goToStep('success', 1);
     } catch (error) {
       setError(apiErrorMessage(error));
@@ -796,7 +799,7 @@ export function AuthExperience({ initialMode = 'login' }: AuthExperienceProps) {
 
                       <div className="flex items-center justify-center gap-1.5 rounded-xl bg-[#FAF7F2] px-3 py-2.5 text-[11px] text-neutral-500">
                         <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#E91E63]" />
-                        <span>Maquette interactive · auth backend prévue au LOT 2</span>
+                        <span>Connexion sécurisée · code de vérification par e-mail</span>
                       </div>
 
                       <div className="border-t border-neutral-100 pt-4 text-center">
@@ -930,7 +933,7 @@ export function AuthExperience({ initialMode = 'login' }: AuthExperienceProps) {
                     <CheckCircle2 className="h-11 w-11" />
                   </motion.span>
                   <h2 className="mt-6 font-serif text-3xl font-bold text-[#1C1412]">
-                    {mode === 'login' ? 'Bienvenue !' : 'Compte prêt (démo)'}
+                    {mode === 'login' ? 'Bienvenue !' : 'Compte créé !'}
                   </h2>
                   <p className="mt-3 max-w-sm text-sm leading-relaxed text-neutral-600">
                     Connexion sécurisée validée pour{' '}

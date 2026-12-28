@@ -108,18 +108,32 @@
 | GET | `/catalog/categories` | non | catégories actives |
 | GET | `/catalog/products` | non | filtres `category`, `available` |
 | GET | `/catalog/products/:slug` | non | détail + groupes/options |
+| GET | `/delivery-zones` | non | zones actives, frais XOF en chaîne entière ; affichage client seulement |
 
 - Prix renvoyés en chaînes entières : `basePriceXof`, `priceDeltaXof`, avec `currencyCode: "XOF"` informatif. Cache Redis à TTL court avec invalidation sur mutation catalogue (accélérateur facultatif). `404` si absent/inactif.
 
 ### 2.6 Catalogue admin
 | Méthode | Chemin | Permission |
 |---|---|---|
-| POST/PATCH | `/admin/catalog/categories...` | `catalog:write` |
-| POST/PATCH | `/admin/catalog/products...` | `catalog:write` |
-| POST/PATCH | `/admin/catalog/products/:id/options...` | `catalog:write` |
+| GET/POST | `/admin/catalog/categories` | `catalog:write` |
+| PATCH | `/admin/catalog/categories/:id` | `catalog:write` |
+| GET/POST | `/admin/catalog/products` | `catalog:write` |
+| PATCH | `/admin/catalog/products/:id` | `catalog:write` |
 | POST | `/admin/catalog/products/:id/availability` | `catalog:availability:write` |
+| POST | `/admin/catalog/products/:productId/options/groups` | `catalog:write` |
+| PATCH | `/admin/catalog/products/:productId/options/groups/:groupId` | `catalog:write` |
+| POST | `/admin/catalog/products/:productId/options/groups/:groupId/options` | `catalog:write` |
+| PATCH | `/admin/catalog/products/:productId/options/groups/:groupId/options/:optionId` | `catalog:write` |
 
-- Validation `basePriceXof` / `priceDeltaXof` comme chaînes `^\d+$` (entiers `>= 0` en `BigInt`) ; invalidation du cache menu après mutation.
+- Les lectures admin incluent les éléments désactivés pour permettre leur réactivation.
+- Aucune suppression physique : les catégories/produits sont masqués avec `isActive`,
+  les options avec `isAvailable`, afin de préserver les références et l'historique.
+- Validation `basePriceXof` / `priceDeltaXof` comme chaînes `^\d+$` comprises dans
+  l'intervalle PostgreSQL `BIGINT` ; validation des bornes de groupes et du nombre
+  d'options disponibles.
+- Les écritures vérifient l'origine navigateur et créent un `AuditLog` dans la même
+  transaction. Aucun cache catalogue serveur n'est ajouté ; le frontend invalide ses
+  requêtes catalogue après mutation.
 
 ### 2.7 Commandes (client / public)
 | Méthode | Chemin | Auth | Note |
@@ -174,9 +188,11 @@
 | POST | `/admin/orders/manual` | `orders:create_manual` (**Idempotency-Key** ; WhatsApp/téléphone, `source` dédiée) |
 
 - Entrée changement d'état : `{ "toStatus": "...", "reason": "..." }`.
+- Les réponses staff des commandes exposent, sous `orders:read`, les coordonnées client et notes de préparation, ainsi que les options sélectionnées (`optionGroupNameSnapshot`, `optionNameSnapshot`) et l'image produit courante (`productImageUrl`, `null` si le produit n'est plus disponible). Les coordonnées client restent exclues des réponses de suivi public/client.
 - **Machine à états `OrderStatus` (proposition RECOMMANDATION, à valider avant LOT 4, cahier des charges §7.2)** :
   `PENDING` → `CONFIRMED` → `PREPARING` → `READY` → `COMPLETED` ; `CANCELLED` depuis `PENDING`/`CONFIRMED`.
 - Chaque transition : vérifiée en transaction, historisée dans `OrderStatusHistory` (auteur, date, ancien/nouveau état, motif), `409 INVALID_TRANSITION` si illégale. **Aucune transition automatique déclenchée par `paymentStatus`.**
+- Pour `PATCH /admin/deliveries/:id`, `status: "ASSIGNED"` exige un membre du personnel actif (`assignedToStaffUserId`) ; l'assignation est vérifiée côté serveur.
 - **Aucun endpoint ne modifie `fulfillment_mode` après création** (protection défense en profondeur par triggers, `DATA_MODEL.md` §3.13.1).
 
 ### 2.9 Paiements (ledger append-only, distinct des commandes)

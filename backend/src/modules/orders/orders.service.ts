@@ -13,7 +13,13 @@ import { priceItems, type CatalogProduct } from "./pricing.js";
 import type { CreateManualOrderSchemaInput, CreateOrderSchemaInput } from "./orders.types.js";
 
 export const orderInclude = {
-  items: { include: { options: true }, orderBy: { id: "asc" as const } },
+  items: {
+    include: {
+      options: true,
+      product: { select: { imageUrl: true } },
+    },
+    orderBy: { id: "asc" as const },
+  },
   statusHistory: { orderBy: { createdAt: "asc" as const } },
   payments: {
     select: { id: true, kind: true, amountXof: true, originPaymentId: true },
@@ -43,6 +49,7 @@ export interface OrderPublicResponse {
   items: Array<{
     productId: string | null;
     productNameSnapshot: string;
+    productImageUrl: string | null;
     unitPriceXof: string;
     quantity: number;
     lineTotalXof: string;
@@ -77,6 +84,17 @@ export interface OrderPublicResponse {
   trackingAvailable?: boolean;
 }
 
+export interface OrderStaffResponse extends Omit<OrderPublicResponse, "items"> {
+  customer: {
+    name: string;
+    phone: string;
+    email: string | null;
+  };
+  notes: string | null;
+  pickupInstructions: string | null;
+  items: Array<OrderPublicResponse["items"][number] & { notes: string | null }>;
+}
+
 export function serializeOrder(order: OrderWithRelations): OrderPublicResponse {
   const summary = summarizePayments(order.payments);
   return {
@@ -98,6 +116,7 @@ export function serializeOrder(order: OrderWithRelations): OrderPublicResponse {
     items: order.items.map((item) => ({
       productId: item.productId,
       productNameSnapshot: item.productNameSnapshot,
+      productImageUrl: item.product?.imageUrl ?? null,
       unitPriceXof: item.unitPriceXof.toString(),
       quantity: item.quantity,
       lineTotalXof: item.lineTotalXof.toString(),
@@ -131,6 +150,24 @@ export function serializeOrder(order: OrderWithRelations): OrderPublicResponse {
       refundedXof: summary.refundedXof.toString(),
       netCollectedXof: summary.netCollectedXof.toString(),
     },
+  };
+}
+
+export function serializeStaffOrder(order: OrderWithRelations): OrderStaffResponse {
+  const serialized = serializeOrder(order);
+  return {
+    ...serialized,
+    customer: {
+      name: order.customerName,
+      phone: order.customerPhone,
+      email: order.customerEmail,
+    },
+    notes: order.notes,
+    pickupInstructions: order.pickupInstructions,
+    items: serialized.items.map((item, index) => ({
+      ...item,
+      notes: order.items[index]?.notes ?? null,
+    })),
   };
 }
 
@@ -442,7 +479,7 @@ export class OrderService {
     paymentStatus?: string | undefined;
     placedFrom?: Date | undefined;
     placedTo?: Date | undefined;
-  }): Promise<OrderPublicResponse[]> {
+  }): Promise<OrderStaffResponse[]> {
     const orders = await this.prisma.order.findMany({
       where: {
         ...(filters.orderStatus ? { status: filters.orderStatus } : {}),
@@ -459,7 +496,7 @@ export class OrderService {
       orderBy: { placedAt: "desc" },
     });
     return orders
-      .map(serializeOrder)
+      .map(serializeStaffOrder)
       .filter((order) => !filters.paymentStatus || order.paymentStatus === filters.paymentStatus);
   }
 
@@ -548,6 +585,7 @@ export class OrderService {
             name: group.name,
             minSelect: group.minSelect,
             maxSelect: group.maxSelect,
+            isRequired: group.isRequired,
             options: group.options.map((option) => ({
               id: option.id,
               name: option.name,

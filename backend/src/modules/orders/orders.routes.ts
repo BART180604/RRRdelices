@@ -12,7 +12,7 @@ import type { Env } from "../../config/env.js";
 import { corsOrigins } from "../../config/env.js";
 import { GuestSessionService } from "../guest/guest.service.js";
 import { setGuestSessionCookie } from "../guest/guest.routes.js";
-import { OrderService, serializeOrder } from "./orders.service.js";
+import { OrderService, serializeOrder, serializeStaffOrder } from "./orders.service.js";
 import {
   createManualOrderSchema,
   createOrderSchema,
@@ -211,7 +211,7 @@ const orderRoutes: FastifyPluginAsync<OrderRoutesOptions> = async (app, options)
       if (!order) {
         throw new AppError("ORDER_NOT_FOUND", "Order not found", 404);
       }
-      return serializeOrder(order);
+      return serializeStaffOrder(order);
     },
   );
 

@@ -92,24 +92,24 @@ export default function LandingPage() {
         <TypographicHero />
 
         {/* NOTRE CARTE — Dynamic theme engine + 4s auto-advance */}
-        <DiscoveryReveal>
+        <DiscoveryReveal amount={0.04}>
           <SemiCircularMenuCarousel />
         </DiscoveryReveal>
 
         {/* Seamless transparent sections following the active dish color */}
-        <DiscoveryReveal>
+        <DiscoveryReveal amount={0.04}>
           <StoryAndPillars />
         </DiscoveryReveal>
 
-        <DiscoveryReveal>
+        <DiscoveryReveal amount={0.04}>
           <FaqSection />
         </DiscoveryReveal>
 
-        <DiscoveryReveal>
+        <DiscoveryReveal amount={0.04}>
           <ContactAndLocationSection />
         </DiscoveryReveal>
 
-        <DiscoveryReveal>
+        <DiscoveryReveal amount={0.04}>
           <OrderSection />
         </DiscoveryReveal>
       </main>

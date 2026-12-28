@@ -38,6 +38,13 @@ export async function fetchApi<T = unknown>(
     credentials: "include",
   });
 
+  if (response.status === 204) {
+    if (!response.ok) {
+      throw new ApiError('REQUEST_FAILED', response.status, `Request failed with status ${response.status}`);
+    }
+    return undefined as T;
+  }
+
   const body = await response.json();
 
   if (!response.ok) {

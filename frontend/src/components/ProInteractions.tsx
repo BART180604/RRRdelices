@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Moon, Sun, Search, X } from 'lucide-react';
 import { useThemeStore } from '@/store/theme';
 
@@ -12,22 +12,62 @@ import { useThemeStore } from '@/store/theme';
 export function DiscoveryReveal({
   children,
   className = '',
+  style,
   delay = 0,
+  variant = 'up',
+  as = 'div',
+  amount = 0.18,
 }: {
   children: React.ReactNode;
   className?: string;
+  style?: React.CSSProperties;
   delay?: number;
+  variant?: 'up' | 'left' | 'right' | 'image';
+  as?: 'div' | 'article' | 'aside';
+  amount?: number;
 }) {
+  const prefersReducedMotion = useReducedMotion();
+  const initial =
+    variant === 'image'
+      ? {
+          opacity: 0,
+          scale: 0.94,
+          clipPath: 'inset(8% 8% 8% 8% round 28px)',
+        }
+      : {
+          opacity: 0,
+          x: variant === 'left' ? -28 : variant === 'right' ? 28 : 0,
+          y: variant === 'up' ? 26 : 0,
+        };
+  const revealed =
+    variant === 'image'
+      ? {
+          opacity: 1,
+          scale: 1,
+          clipPath: 'inset(0% 0% 0% 0% round 28px)',
+        }
+      : { opacity: 1, x: 0, y: 0 };
+  const MotionElement = as === 'article' ? motion.article : as === 'aside' ? motion.aside : motion.div;
+
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 26, clipPath: 'inset(0 0 10% 0)' }}
-      whileInView={{ opacity: 1, y: 0, clipPath: 'inset(0 0 0% 0)' }}
-      viewport={{ once: true, amount: 0.14 }}
-      transition={{ duration: 0.65, delay, ease: [0.22, 1, 0.36, 1] }}
+    <MotionElement
+      initial={prefersReducedMotion ? revealed : initial}
+      whileInView={revealed}
+      viewport={{ once: true, amount, margin: '0px 0px -6% 0px' }}
+      transition={
+        prefersReducedMotion
+          ? { duration: 0 }
+          : {
+              duration: variant === 'image' ? 0.9 : 0.72,
+              delay,
+              ease: [0.22, 1, 0.36, 1],
+            }
+      }
       className={className}
+      style={style}
     >
       {children}
-    </motion.div>
+    </MotionElement>
   );
 }
 

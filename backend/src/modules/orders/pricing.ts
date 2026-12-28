@@ -20,6 +20,7 @@ export interface CatalogOptionGroup {
   name: string;
   minSelect: number;
   maxSelect: number;
+  isRequired: boolean;
   options: CatalogOption[];
 }
 
@@ -96,7 +97,8 @@ export function priceItems(
 
     for (const group of product.optionGroups) {
       const count = selectedByGroup.get(group.id)?.length ?? 0;
-      if (count < group.minSelect || count > group.maxSelect) {
+      const minimum = group.isRequired ? Math.max(1, group.minSelect) : group.minSelect;
+      if (count < minimum || count > group.maxSelect) {
         throw new AppError("OPTION_INVALID", "Option selection does not match group constraints", 422);
       }
     }

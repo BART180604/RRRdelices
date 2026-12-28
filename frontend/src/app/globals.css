@@ -6,6 +6,11 @@
   --color-brand: #c2185b;
 }
 
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
+}
+
 @keyframes heroFadeUp {
   from {
     opacity: 0;
@@ -22,29 +27,29 @@
     opacity: 0.85;
     transform: scale(1.04);
   }
-
-  @keyframes premiumShimmer {
-    from {
-      transform: translateX(-160%) skewX(-18deg);
-    }
-    to {
-      transform: translateX(320%) skewX(-18deg);
-    }
-  }
-
-  @keyframes revealOnScroll {
-    from {
-      opacity: 0;
-      transform: translateY(22px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
   to {
     opacity: 1;
     transform: scale(1);
+  }
+}
+
+@keyframes premiumShimmer {
+  from {
+    transform: translateX(-160%) skewX(-18deg);
+  }
+  to {
+    transform: translateX(320%) skewX(-18deg);
+  }
+}
+
+@keyframes revealOnScroll {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 

@@ -28,7 +28,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="fr" className={`${jakarta.variable} ${cormorant.variable}`}>
+    <html
+      lang="fr"
+      className={`${jakarta.variable} ${cormorant.variable}`}
+      data-scroll-behavior="smooth"
+    >
       <body className="font-sans antialiased bg-[#120A0C] text-white overflow-x-hidden">
         <GlobalShell>{children}</GlobalShell>
       </body>

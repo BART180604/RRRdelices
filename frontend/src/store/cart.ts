@@ -9,10 +9,8 @@ export interface CartLine {
   name: string;
   symbol: string;
   themeBg: string;
-  size: string;
-  sweetness: string;
-  ice: string;
-  addons: string[];
+  optionIds: string[];
+  selectedOptions: Array<{ id: string; name: string; priceDeltaXof: bigint }>;
   unitPriceXof: bigint;
   quantity: number;
 }
@@ -24,86 +22,57 @@ interface CartState {
   updateQty: (key: string, delta: number) => void;
   removeLine: (key: string) => void;
   clear: () => void;
-  placeOrderDemo: () => void;
+  rememberCompletedOrder: () => void;
   restoreLastOrder: () => void;
   totalCount: () => number;
   totalXof: () => bigint;
 }
 
 export const useCartStore = create<CartState>((set, get) => ({
-  lines: [
-    {
-      key: 'poulet-braise-frites|Frites maison|Épices : Moyen|Sauce : Piquante|',
-      itemId: '01',
-      slug: 'poulet-braise-frites',
-      name: 'Poulet Braisé & Frites Maison',
-      symbol: 'P',
-      themeBg: '#5C2B17',
-      size: 'Frites maison',
-      sweetness: 'Épices : Moyen',
-      ice: 'Sauce : Piquante',
-      addons: [],
-      unitPriceXof: 4500n,
-      quantity: 1,
-    },
-    {
-      key: 'bissap-gingembre|M|25%|Normal|',
-      itemId: '06',
-      slug: 'bissap-gingembre',
-      name: 'Bissap Royal Gingembre',
-      symbol: 'S',
-      themeBg: '#6E1832',
-      size: 'M',
-      sweetness: '25%',
-      ice: 'Normal',
-      addons: [],
-      unitPriceXof: 2000n,
-      quantity: 1,
-    },
-  ],
+  lines: [],
   lastOrderLines: [],
   addLine: (incoming) => {
-    const key = [
-      incoming.slug,
-      incoming.size,
-      incoming.sweetness,
-      incoming.ice,
-      [...incoming.addons].sort().join(','),
-    ].join('|');
+    const key = [incoming.itemId, [...incoming.optionIds].sort().join(',')].join('|');
 
     set((state) => {
-      const existing = state.lines.find((l) => l.key === key);
+      const existing = state.lines.find((line) => line.key === key);
       if (existing) {
         return {
-          lines: state.lines.map((l) =>
-            l.key === key ? { ...l, quantity: l.quantity + incoming.quantity } : l,
+          lines: state.lines.map((line) =>
+            line.key === key ? { ...line, quantity: line.quantity + incoming.quantity } : line,
           ),
         };
       }
       return { lines: [...state.lines, { ...incoming, key }] };
     });
   },
-  updateQty: (key, delta) => {
+  updateQty: (key, delta) =>
     set((state) => ({
       lines: state.lines
-        .map((l) => (l.key === key ? { ...l, quantity: l.quantity + delta } : l))
-        .filter((l) => l.quantity > 0),
-    }));
-  },
-  removeLine: (key) => {
-    set((state) => ({ lines: state.lines.filter((l) => l.key !== key) }));
-  },
+        .map((line) => (line.key === key ? { ...line, quantity: line.quantity + delta } : line))
+        .filter((line) => line.quantity > 0),
+    })),
+  removeLine: (key) =>
+    set((state) => ({ lines: state.lines.filter((line) => line.key !== key) })),
   clear: () => set({ lines: [] }),
-  placeOrderDemo: () =>
+  rememberCompletedOrder: () =>
     set((state) => ({
-      lastOrderLines: state.lines,
+      lastOrderLines: state.lines.map((line) => ({
+        ...line,
+        optionIds: [...line.optionIds],
+        selectedOptions: line.selectedOptions.map((option) => ({ ...option })),
+      })),
       lines: [],
     })),
   restoreLastOrder: () =>
     set((state) => ({
-      lines: state.lastOrderLines.map((l) => ({ ...l })),
+      lines: state.lastOrderLines.map((line) => ({
+        ...line,
+        optionIds: [...line.optionIds],
+        selectedOptions: line.selectedOptions.map((option) => ({ ...option })),
+      })),
     })),
-  totalCount: () => get().lines.reduce((acc, l) => acc + l.quantity, 0),
+  totalCount: () => get().lines.reduce((acc, line) => acc + line.quantity, 0),
   totalXof: () =>
-    get().lines.reduce((acc, l) => acc + l.unitPriceXof * BigInt(l.quantity), 0n),
+    get().lines.reduce((acc, line) => acc + line.unitPriceXof * BigInt(line.quantity), 0n),
 }));

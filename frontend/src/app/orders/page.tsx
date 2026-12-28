@@ -5,8 +5,9 @@ import Link from 'next/link';
 import { ArrowLeft, Package, ReceiptText } from 'lucide-react';
 import { BottomNav } from '@/components/BottomNav';
 import { formatXof } from '@/data/menu';
-import { getAccessToken } from '@/lib/auth-session';
+import { loadCustomerProfile } from '@/lib/customer-session';
 import { ApiError, fetchApi } from '@/lib/api';
+import { DiscoveryReveal } from '@/components/ProInteractions';
 
 interface OrderSummary {
   referenceCode: string;
@@ -37,17 +38,16 @@ export default function OrdersHistoryPage() {
   const [notAuthenticated, setNotAuthenticated] = useState(false);
 
   const fetchOrders = useCallback(async () => {
-    const token = getAccessToken();
-    if (!token) {
-      setNotAuthenticated(true);
-      setLoading(false);
-      return;
-    }
-
     try {
       setLoading(true);
       setError(null);
       setNotAuthenticated(false);
+      const profile = await loadCustomerProfile();
+      if (!profile) {
+        setNotAuthenticated(true);
+        setOrders(null);
+        return;
+      }
       const data = await fetchApi<OrderSummary[]>('/me/orders', { method: 'GET' });
       setOrders(data);
     } catch (err: unknown) {
@@ -83,6 +83,31 @@ export default function OrdersHistoryPage() {
     return 'bg-white/10 text-white/60 border border-white/20';
   };
 
+  const statusLabel = (status: string): string => {
+    const labels: Record<string, string> = {
+      PENDING: 'En attente',
+      CONFIRMED: 'Confirmée',
+      PREPARING: 'En préparation',
+      READY: 'Prête',
+      COMPLETED: 'Terminée',
+      CANCELLED: 'Annulée',
+    };
+    return labels[status] ?? 'Statut non disponible';
+  };
+
+  const paymentLabel = (status: string): string => {
+    const labels: Record<string, string> = {
+      VOID: 'Annulé',
+      PENDING: 'En attente',
+      UNPAID: 'À régler',
+      REFUNDED: 'Remboursé',
+      PARTIALLY_REFUNDED: 'Partiellement remboursé',
+      PAID: 'Payé',
+      PARTIALLY_PAID: 'Partiellement payé',
+    };
+    return labels[status] ?? 'Statut non disponible';
+  };
+
   return (
     <div
       className="min-h-screen pb-28 text-white"
@@ -101,7 +126,10 @@ export default function OrdersHistoryPage() {
             >
               <ArrowLeft className="h-4 w-4" />
             </Link>
-            <h1 className="font-serif text-lg font-semibold">Mes commandes</h1>
+            <div>
+              <p className="text-[10px] font-bold tracking-[0.18em] text-[#FFE0B8] uppercase">Votre histoire</p>
+              <h1 className="font-serif text-lg font-semibold">Mes commandes</h1>
+            </div>
           </div>
         </div>
       </header>
@@ -109,7 +137,8 @@ export default function OrdersHistoryPage() {
       <main id="contenu-principal" className="mx-auto max-w-3xl space-y-6 px-5 pt-6">
         {/* Not authenticated state */}
         {notAuthenticated && !loading && !error && (
-          <section className="rounded-3xl bg-white/[0.05] p-12 text-center backdrop-blur-xl">
+          <DiscoveryReveal>
+          <section className="rounded-3xl border border-white/10 bg-white/[0.05] p-12 text-center backdrop-blur-xl">
             <Package className="h-12 w-12 text-white/40 mb-4" />
             <h2 className="font-bold text-white mb-2">Connexion requise</h2>
             <p className="text-sm text-white/70 max-w-xs mx-auto mb-6">
@@ -131,6 +160,7 @@ export default function OrdersHistoryPage() {
               </Link>
             </div>
           </section>
+          </DiscoveryReveal>
         )}
 
         {/* Loading state */}
@@ -143,7 +173,8 @@ export default function OrdersHistoryPage() {
 
         {/* Error state */}
         {error && !orders && !notAuthenticated && (
-          <section className="rounded-3xl bg-white/[0.06] p-6 backdrop-blur-xl border border-red-500/30">
+          <DiscoveryReveal>
+          <section className="rounded-3xl border border-red-500/30 bg-white/[0.06] p-6 backdrop-blur-xl">
             <h2 className="font-bold text-red-300 text-sm mb-2">Erreur</h2>
             <p className="text-xs text-white/80">{error}</p>
             <button
@@ -154,12 +185,13 @@ export default function OrdersHistoryPage() {
               <span>Réessayer</span>
             </button>
           </section>
+          </DiscoveryReveal>
         )}
 
         {/* Orders list — real data from server */}
         {orders && orders.length > 0 && !loading && !error && (
           <>
-            <section>
+            <DiscoveryReveal><section>
               <h2 className="mb-3 text-xs font-bold tracking-[0.16em] text-[#FFE0B8] uppercase">
                 Commandes ({orders.length})
               </h2>
@@ -167,9 +199,9 @@ export default function OrdersHistoryPage() {
                 <span>Total cumulé :</span>
                 <span className="font-bold text-white">{formatXof(totalXof)}</span>
               </div>
-            </section>
+            </section></DiscoveryReveal>
 
-            <section>
+            <DiscoveryReveal delay={0.06}><section>
               <h2 className="mb-3 text-xs font-bold tracking-[0.16em] text-white/70 uppercase">
                 Détail des commandes
               </h2>
@@ -194,12 +226,12 @@ export default function OrdersHistoryPage() {
                         <span
                           className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${statusClass(order.orderStatus)}`}
                         >
-                          {order.orderStatus}
+                          {statusLabel(order.orderStatus)}
                         </span>
                         <span
                           className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${paymentClass(order.paymentStatus)}`}
                         >
-                          {order.paymentStatus}
+                          {paymentLabel(order.paymentStatus)}
                         </span>
                       </div>
                     </div>
@@ -226,19 +258,20 @@ export default function OrdersHistoryPage() {
                         className="text-xs font-semibold text-[#FFE0B8] hover:underline transition"
                       >
                         <ReceiptText className="h-3 w-3 inline mr-1" />
-                        Ouvrir le suivi
+                        Voir le suivi
                       </Link>
                     </div>
                   </div>
                 ))}
               </div>
-            </section>
+            </section></DiscoveryReveal>
           </>
         )}
 
         {/* Empty state */}
         {orders && orders.length === 0 && !loading && !error && !notAuthenticated && (
-          <section className="rounded-3xl bg-white/[0.05] p-12 text-center backdrop-blur-xl">
+          <DiscoveryReveal>
+          <section className="rounded-3xl border border-white/10 bg-white/[0.05] p-12 text-center backdrop-blur-xl">
             <Package className="h-10 w-10 text-white/40 mb-4" />
             <h2 className="font-bold text-white mb-2">Aucune commande enregistrée</h2>
             <p className="text-sm text-white/70 max-w-xs mx-auto mb-6">
@@ -252,6 +285,7 @@ export default function OrdersHistoryPage() {
               Découvrir la carte
             </Link>
           </section>
+          </DiscoveryReveal>
         )}
       </main>
 

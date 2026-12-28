@@ -89,8 +89,13 @@ export class DeliveryService {
         await tx.$queryRaw(Prisma.sql`
           SELECT "id" FROM "order" WHERE "id" = ${orderId} FOR UPDATE
         `);
-        const locked = await tx.$queryRaw<Array<{ id: string; status: string }>>(Prisma.sql`
-          SELECT "id", "status" FROM "delivery" WHERE "id" = ${id} FOR UPDATE
+        const locked = await tx.$queryRaw<Array<{
+          id: string;
+          status: string;
+          assigned_to_staff_user_id: string | null;
+        }>>(Prisma.sql`
+          SELECT "id", "status", "assigned_to_staff_user_id"
+          FROM "delivery" WHERE "id" = ${id} FOR UPDATE
         `);
         const current = locked[0];
         if (!current) {
@@ -98,6 +103,33 @@ export class DeliveryService {
         }
         if (input.status && !DELIVERY_TRANSITIONS[current.status]?.includes(input.status)) {
           throw new AppError("INVALID_TRANSITION", "Invalid delivery status transition", 409);
+        }
+        if (
+          input.status === "ASSIGNED" &&
+          !input.assignedToStaffUserId &&
+          !current.assigned_to_staff_user_id
+        ) {
+          throw new AppError(
+            "DELIVERY_ASSIGNMENT_REQUIRED",
+            "Assign an active staff member before marking the delivery as assigned",
+            422,
+          );
+        }
+        if (
+          input.assignedToStaffUserId &&
+          input.assignedToStaffUserId !== current.assigned_to_staff_user_id
+        ) {
+          const assignee = await tx.staffUser.findFirst({
+            where: { id: input.assignedToStaffUserId, isActive: true },
+            select: { id: true },
+          });
+          if (!assignee) {
+            throw new AppError(
+              "DELIVERY_ASSIGNMENT_INVALID",
+              "Delivery assignee must be an active staff member",
+              422,
+            );
+          }
         }
 
         const now = new Date();

@@ -25,6 +25,12 @@ services:
       timeout: 5s
       retries: 10
 
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+
   backend:
     build:
       context: ./backend
@@ -36,7 +42,7 @@ services:
       REFRESH_TOKEN_SECRET: dev-only-refresh-secret-at-least-32-chars
       ACCESS_TOKEN_SECRET: dev-only-access-secret-at-least-32-chars
       OTP_SECRET: dev-only-otp-secret-at-least-32-chars
-      SMTP_URL: smtp://localhost:1025
+      SMTP_URL: smtp://mailpit:1025
       SMTP_FROM: noreply@example.test
       TRACKING_TOKEN_SECRET_V1: dev-only-tracking-secret-at-least-32-chars
       IDEMPOTENCY_SCOPE_SECRET: dev-only-idempotency-secret-at-least-32-chars
@@ -50,12 +56,14 @@ services:
       OTP_MAX_ATTEMPTS: "5"
       NODE_ENV: production
     ports:
-      - "3002:3000"
+      - "3000:3000"
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+      mailpit:
+        condition: service_started
     healthcheck:
       test:
         [

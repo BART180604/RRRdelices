@@ -14,6 +14,8 @@ import guestRoutes from "./modules/guest/guest.routes.js";
 import orderRoutes from "./modules/orders/orders.routes.js";
 import paymentRoutes from "./modules/payments/payments.routes.js";
 import deliveryRoutes from "./modules/deliveries/deliveries.routes.js";
+import catalogRoutes from "./modules/catalog/catalog.routes.js";
+import catalogAdminRoutes from "./modules/catalog/catalog-admin.routes.js";
 import mediaRoutes from "./modules/media/media.routes.js";
 import type { PrismaLike, RedisLike } from "./types/dependencies.js";
 
@@ -65,6 +67,8 @@ export async function buildApp(options: BuildAppOptions) {
     await app.register(orderRoutes, { env: options.env, prisma: prismaClient });
     await app.register(paymentRoutes, { prisma: prismaClient });
     await app.register(deliveryRoutes, { prisma: prismaClient });
+    await app.register(catalogRoutes, { prisma: prismaClient });
+    await app.register(catalogAdminRoutes, { prisma: prismaClient, env: options.env });
     await app.register(mediaRoutes, { env: options.env });
   }
   return app;

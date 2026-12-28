@@ -1,7 +1,9 @@
-# Triple R Délices — LOT 2
+# Triple R Délices
 
-Ce dépôt contient la fondation technique et l'authentification OTP/JWT. Le LOT 3
-catalogue et le LOT 4 commandes ne sont pas encore implémentés.
+Application web Next.js et API Fastify : catalogue public, panier et commandes,
+historique client, suivi et espace opérations du restaurant, dont l'administration du
+catalogue. Les éléments suffixés `[DÉMO]` sont des données de développement/test ;
+aucun paiement externe n'est intégré.
 
 ## Prérequis
 
@@ -73,18 +75,29 @@ L'envoi réel doit être testé avec un fournisseur SMTP de production.
 Le frontend utilise `NEXT_PUBLIC_API_URL`. Copiez
 `frontend/.env.example` vers `frontend/.env.local`.
 
+Pour démarrer le frontend en local :
+
+```bash
+npm --prefix frontend run dev -- --port 3001
+```
+
 ## Docker Compose
 
-Pour démarrer les trois services :
+Pour démarrer les services :
 
 ```bash
 docker compose up --build
 ```
 
-Le backend Docker est publié sur `http://localhost:3002`. Les endpoints locaux du mode
-développement restent sur `http://localhost:3000`.
+Le backend Docker est publié sur `http://localhost:3000`. Le mode backend local utilise
+également le port `3000` ; ne les démarrez pas simultanément.
+Mailpit reçoit les OTP sans les transmettre à un fournisseur externe : ouvrez
+`http://localhost:8025` pour consulter les messages du développement. SMTP et interface
+Mailpit sont liés à `127.0.0.1` uniquement.
 
-La migration Prisma doit être appliquée avant que `/health/ready` puisse devenir `ready`.
+`/health/ready` vérifie la connectivité des services, pas l'état des migrations.
+Vérifiez les migrations disponibles avec `npm --prefix backend run migrate:status`
+avant d'utiliser une fonctionnalité qui en dépend.
 
 ## Commandes backend
 
