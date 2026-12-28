@@ -131,7 +131,7 @@
 
 - [x] Menu public alimenté par PostgreSQL (pas de source statique présentée comme réelle).
 - [ ] Changement de disponibilité admin reflété côté public (avec cache invalidé).
-- [x] Responsive mobile-first ; états chargement/erreur/vide présents.
+- [ ] Responsive mobile-first sur les écrans publics et staff ; console staff vérifiée à 390/768/1280 px, revue responsive/E2E publique restante.
 - [x] Aucune information commerciale inventée (prix réels : **À CONFIRMER**).
 - [x] Backend : lint, typecheck, tests unitaires + intégration au vert.
 - [x] Frontend : lint + typecheck + build au vert.

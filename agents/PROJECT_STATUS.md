@@ -18,7 +18,7 @@
 
   Élément               État                  Preuve / remarque
   --------------------- --------------------- ----------------------------------------------
-  Frontend Next.js      Parcours relié        Menu/recherche/fiche via API catalogue ; panier en étapes avec carrousel plein écran ; historique/profil/suivi via auth et API ; console staff catalogue protégée. Revue Owner passée après rechargement ; responsive vérifié à 390, 768 et 1280 px sans débordement horizontal.
+  Frontend Next.js      Parcours relié        Menu/recherche/fiche via API catalogue ; panier en étapes avec carrousel plein écran ; historique/profil/suivi via auth et API ; console staff catalogue protégée. Revue Owner passée après rechargement ; console staff vérifiée à 390, 768 et 1280 px sans débordement horizontal.
   Application Flutter   Absente               Aucun fichier Flutter présent
   Backend Fastify       LOT 3/4/6 partiels    API publique catalogue/zones + commandes/idempotence/suivi/paiements/livraisons ; API admin catalogue protégée, validée et auditée.
   PostgreSQL            Configuré             La migration catalogue et le seed ont été testés sur des bases jetables ; la base persistante n'a reçu ni cette migration ni ce seed. Seed stable après deux exécutions : 5 catégories, 6 produits, 4 groupes, 14 options et 2 zones.
