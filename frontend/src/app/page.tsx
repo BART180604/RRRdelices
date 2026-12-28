@@ -14,6 +14,7 @@ import {
   SiteFooter,
 } from '@/components/LandingSections';
 import { BottomNav } from '@/components/BottomNav';
+import { NavbarAccountMenu } from '@/components/NavbarAccountMenu';
 import {
   DiscoveryReveal,
   ExpandingSearchBar,
@@ -68,6 +69,7 @@ export default function LandingPage() {
 
           <div className="flex items-center gap-2">
             <ExpandingSearchBar dark />
+            <NavbarAccountMenu />
             <Link
               href="/cart"
               data-cart-target="true"
