@@ -44,3 +44,17 @@ flutter build apk --release --dart-define=API_BASE_URL=https://api.example.com
 Le lancement sur téléphone Android physique doit également être vérifié avant
 la diffusion. Aucun secret ni mot de passe ne doit être ajouté aux options
 `--dart-define` ou aux journaux.
+
+## Opérations
+
+La fiche commande expose le ledger append-only (tentative, résultat manuel,
+remboursements partiels) selon les permissions `payments:*`. Une confirmation
+demande une preuve textuelle vérifiée; aucune API FedaPay/KkiPay n'est appelée.
+Le tableau Livraisons et les mises à jour de statut utilisent les routes
+`deliveries:*`; le personnel peut explicitement s'affecter une livraison.
+
+La saisie des invendus/pertes (`WasteRecord`) utilise un nombre entier
+d'articles/portions et les motifs `SPOILAGE`, `UNSOLD`, `PREPARATION_ERROR`,
+`DAMAGED`, `QUALITY_ISSUE` ou `OTHER`; une précision est facultative.
+L'enregistrement est idempotent et audité. Cette saisie ne modifie pas les
+stocks.

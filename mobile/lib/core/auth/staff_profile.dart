@@ -29,6 +29,13 @@ class StaffProfile {
   bool get canReadOrders => permissions.contains('orders:read');
   bool get canUpdateOrderStatus => permissions.contains('orders:status:update');
   bool get canCancelOrders => permissions.contains('orders:cancel');
+  bool get canReadPayments => permissions.contains('payments:read');
+  bool get canRecordPayments => permissions.contains('payments:create');
+  bool get canRefundPayments => permissions.contains('payments:refund');
+  bool get canReadDeliveries => permissions.contains('deliveries:read');
+  bool get canUpdateDeliveries => permissions.contains('deliveries:update');
+  bool get canReadWaste => permissions.contains('waste:read');
+  bool get canRecordWaste => permissions.contains('waste:write');
 }
 
 String _requiredString(Map<String, Object?> json, String key) {

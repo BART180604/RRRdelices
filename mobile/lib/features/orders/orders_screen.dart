@@ -5,6 +5,8 @@ import '../../core/api/api_client.dart';
 import '../../core/auth/auth_controller.dart';
 import '../../core/auth/staff_profile.dart';
 import '../../theme/app_theme.dart';
+import '../operations/deliveries_screen.dart';
+import '../operations/waste_screen.dart';
 import 'order_detail_screen.dart';
 import 'orders_providers.dart';
 import 'staff_order.dart';
@@ -37,6 +39,26 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
           ],
         ),
         actions: [
+          if (widget.profile.canReadWaste || widget.profile.canRecordWaste)
+            IconButton(
+              tooltip: 'Invendus et pertes',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => WasteScreen(profile: widget.profile),
+                ),
+              ),
+              icon: const Icon(Icons.inventory_2_outlined),
+            ),
+          if (widget.profile.canReadDeliveries)
+            IconButton(
+              tooltip: 'Livraisons',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => DeliveriesScreen(profile: widget.profile),
+                ),
+              ),
+              icon: const Icon(Icons.delivery_dining_outlined),
+            ),
           IconButton(
             tooltip: 'Actualiser les commandes',
             onPressed: () => ref.invalidate(ordersProvider),

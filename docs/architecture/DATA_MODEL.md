@@ -67,6 +67,7 @@ RefreshSession --o RefreshSession (replaced_by_id)
 - **Index** : aucun nécessaire (PK suffit).
 
 ### 3.2 StaffUser
+
 - **Rôle** : compte d'une personne du personnel (cumul possible de plusieurs rôles).
 - **Champs** : `id` (UUID), `password_hash` (Argon2id), `is_active`, `created_at`, `updated_at`, `full_name` **[INDISPENSABLE]** ; `phone` / `email` **[au moins un des deux, indicateur de connexion]** (chacun unique partiel si non null). **[OPTIONNEL]** : `last_login_at`, `deleted_at` (désactivation préférée).
 - **Relations** : N-N `Role` via `StaffUserRole` ; 1-N `RefreshSession` (`staff_user_id`) ; 1-N `AuditLog`, `Payment`, `OrderStatusHistory`, `LoyaltyTransaction`, `WasteRecord` (auteur).
@@ -75,6 +76,7 @@ RefreshSession --o RefreshSession (replaced_by_id)
 - **Règle / conservation** : jamais de suppression physique si référencé ; désactivation `is_active = false`. **Garde « dernier OWNER actif »** : transaction + verrouillage (`SELECT ... FOR UPDATE` sur `StaffUserRole`/`StaffUser` OWNER actifs), non exprimable par simple `CHECK` (voir §3.3 pour l'index qui la soutient).
 
 ### 3.3 Role / Permission / RolePermission / StaffUserRole
+
 - **Rôle** : RBAC ; une même personne peut cumuler les rôles.
 - **Role** : `id` (UUID), `code` `UNIQUE` (`OWNER`, `MANAGER`, `CASHIER`, `COOK`, `DELIVERY`), `label`, `is_system`.
 - **Permission** : `id` (UUID), `code` `UNIQUE`, `description`. **Codes canoniques RECOMMANDATION** : `staff:read`, `staff:write`, `staff:roles:write`, `catalog:write`, `catalog:availability:write`, `orders:read`, `orders:create_manual`, `orders:status:update`, `orders:cancel`, `payments:read`, `payments:create`, `payments:refund`, `deliveries:read`, `deliveries:update`, `loyalty:read`, `loyalty:write`, `loyalty:adjust`, `waste:read`, `waste:write`, `audit:read`. `OWNER` détient toutes les permissions (seed).
@@ -87,6 +89,7 @@ RefreshSession --o RefreshSession (replaced_by_id)
 - **Règle** : permissions vérifiées sur le backend à chaque route protégée ; aucun rôle fourni par le client n'est accepté.
 
 ### 3.4 RefreshSession (intégrité référentielle réelle)
+
 - **RECOMMANDATION retenue** : table commune à **deux FK nullables** + `CHECK` SQL d'exclusivité (alternative : deux tables dédiées ; voir `ARCHITECTURE.md` §6.3).
 - **Champs** : `id` (UUID), `token_hash` (`UNIQUE`), `family_id` (UUID de famille, indexé), `expires_at` (UTC), `created_at`, `revoked_at` **[OPTIONNEL]**, `staff_user_id` **[OPTIONNEL, FK → StaffUser]**, `customer_account_id` **[OPTIONNEL, FK → CustomerAccount]**, `replaced_by_id` **[OPTIONNEL, FK → RefreshSession `ON DELETE SET NULL`]**. **[OPTIONNEL]** : `user_agent`, `ip` (prudence PII, à confirmer).
 - **Contraintes SQL (migration personnalisée)** :
@@ -101,6 +104,7 @@ RefreshSession --o RefreshSession (replaced_by_id)
   - Purge des sessions expirées par job (rétention **À CONFIRMER**).
 
 ### 3.5 CustomerAccount
+
 - **Rôle** : compte client authentifié facultatif (historique lié, fidélité).
 - **Champs** : `id` (UUID), `full_name`, `phone` (`UNIQUE`), `password_hash` (Argon2id), `is_active` **[INDISPENSABLE]** ; `email` **[OPTIONNEL, `UNIQUE`]**, `phone_verified_at`, `email_verified_at` **[OPTIONNEL]**.
 - **Relations** : 0..1 `LoyaltyAccount` ; 1-N `RefreshSession` (`customer_account_id`) ; 1-N `Order` (`customer_account_id` nullable) ; aucun lien automatique avec les commandes invitées.
@@ -142,6 +146,7 @@ RefreshSession --o RefreshSession (replaced_by_id)
 - **Protections métier complémentaires** (utiles même sans clé d'idempotence) : `UNIQUE(Order.reference_code)`, `UNIQUE(Payment.provider, Payment.provider_reference)`, `UNIQUE(LoyaltyTransaction.loyalty_account_id, LoyaltyTransaction.order_id, LoyaltyTransaction.type)`.
 
 ### 3.7 Category / Product / ProductOptionGroup / ProductOption
+
 - **Category** : `id` (UUID), `name`, `slug` `UNIQUE`, `position`, `is_active` **[INDISPENSABLE]** ; `description` **[OPTIONNEL]**. Index `(is_active, position)`.
 - **Product** : `id` (UUID), `category_id` FK, `name`, `slug` `UNIQUE`, **`base_price_xof` (`BIGINT >= 0`)**, `is_active`, `is_available`, `position` **[INDISPENSABLE]** ; `description`, `image_url` **[OPTIONNEL]**. Contrainte `CHECK(base_price_xof >= 0)`. Index `(category_id, is_active, is_available, position)`. `is_active` = publié ; `is_available` = disponible maintenant.
 - **ProductOptionGroup** : `id`, `product_id` FK, `name`, `min_select`, `max_select`, `position` **[INDISPENSABLE]** ; `is_required` **[OPTIONNEL/dérivable]**. Contrainte `CHECK (min_select <= max_select AND min_select >= 0)`. Index `(product_id, position)`.
@@ -149,6 +154,7 @@ RefreshSession --o RefreshSession (replaced_by_id)
 - **Règle** : compatibilité options/groupes/produit et recalcul serveur en `BigInt` ; aucune option indisponible acceptée.
 
 ### 3.8 Order
+
 - **Rôle** : commande (invitée ou authentifiée), objet opérationnel distinct des flux financiers et de la livraison.
 - **Champs** :
   - **[INDISPENSABLE]** : `id` (UUID), `reference_code` (`UNIQUE`, lisible), `status` (`OrderStatus`), `fulfillment_mode` (`PICKUP`|`DELIVERY`), `customer_name`, `customer_phone`, **`subtotal_xof`**, **`delivery_fee_xof`** (`0` si retrait), **`discount_xof`** (`0` par défaut), **`total_xof`**, `source` (`WEB`|`MOBILE`|`WHATSAPP_MANUAL`|`PHONE_MANUAL`), `placed_at`.
@@ -160,11 +166,13 @@ RefreshSession --o RefreshSession (replaced_by_id)
 - **Conservation** : jamais supprimée ; annulation = statut + `OrderStatusHistory` (+ compensation fidélité si applicable).
 
 ### 3.9 OrderItem / OrderItemOption (instantanés)
+
 - **OrderItem** : `id`, `order_id` FK `CASCADE`, `product_id` FK `SET NULL` **[OPTIONNEL]**, `product_name_snapshot`, **`unit_price_xof` (`BIGINT`)**, `quantity` (`INT > 0`), **`line_total_xof` (`BIGINT`)** **[INDISPENSABLE]** ; `notes` **[OPTIONNEL]**. Contraintes : `CHECK(quantity > 0)`, `CHECK(unit_price_xof >= 0)`, `CHECK(line_total_xof >= 0)` ; cohérence `line_total_xof = unit_price_xof * quantity + Σ deltas` vérifiée en `BigInt` par le service et testée (arithmétique en SQL exposerait un risque de débordement `BIGINT` non maîtrisé). Index `(order_id)`, `(product_id)`.
 - **OrderItemOption** : `id`, `order_item_id` FK, `option_group_name_snapshot`, `option_name_snapshot`, **`price_delta_xof` (`BIGINT`)** **[INDISPENSABLE]** ; `product_option_id` FK `SET NULL` **[OPTIONNEL]**. Index `(order_item_id)`.
 - **Règle** : les montants historiques ne changent jamais si le catalogue évolue.
 
 ### 3.10 OrderStatusHistory
+
 - **Rôle** : audit append-only des transitions opérationnelles.
 - **Champs** : `id`, `order_id` FK, `from_status` **[OPTIONNEL à la création]**, `to_status`, `changed_by_system` (`BOOL`), `created_at` **[INDISPENSABLE]** ; `changed_by_staff_user_id` FK **[OPTIONNEL]**, `reason` **[OPTIONNEL]**.
 - **Contrainte** : `CHECK (changed_by_system = TRUE OR changed_by_staff_user_id IS NOT NULL)`.
@@ -172,7 +180,7 @@ RefreshSession --o RefreshSession (replaced_by_id)
 
 ### 3.11 OrderTrackingToken (suivi invité sécurisé — hash seul, renvoi explicite)
 
-> **Périmètre** : **uniquement les commandes invitées**. Un client authentifié consulte son historique via `/me/orders` avec contrôle d'ownership ; aucun token de suivi n'est émis pour ses commandes.  \n> **RECOMMANDATION retenue : option B** (hash uniquement, **aucun `token_encrypted` / AES-256-GCM**). Comparaison détaillée dans `ARCHITECTURE.md` §6.8.
+> **Périmètre** : **uniquement les commandes invitées**. Un client authentifié consulte son historique via `/me/orders` avec contrôle d'ownership ; aucun token de suivi n'est émis pour ses commandes. \n> **RECOMMANDATION retenue : option B** (hash uniquement, **aucun `token_encrypted` / AES-256-GCM**). Comparaison détaillée dans `ARCHITECTURE.md` §6.8.
 
 1. **Génération** : `raw_token` = 32 octets aléatoires cryptographiques (`crypto.randomBytes(32)`, base64url, 256 bits d'entropie). **Jamais** dérivé de `reference_code`, du téléphone ou d'un identifiant séquentiel. Un nouveau `raw_token` est généré à la création de la commande et **à chaque renvoi explicite** ; plusieurs tokens peuvent être actifs simultanément pour une même commande (voir §3.11.8).
 2. **Stockage (hash seul, aucun secret réversible)** :
@@ -199,7 +207,7 @@ RefreshSession --o RefreshSession (replaced_by_id)
    - **Retrait du fragment après lecture** : un Client Component lit `window.location.hash` après hydratation, extrait `t=...`, puis appelle immédiatement `history.replaceState(null, '', window.location.pathname + window.location.search)` **avant** tout appel réseau ; le token ne vit qu'en mémoire JS le temps de la requête `GET /orders/:reference` avec l'en-tête `X-Tracking-Token` (jamais de query string).
    - **Pas de stockage durable** : ni `localStorage`, ni `sessionStorage`, ni IndexedDB, ni cookie, ni cache HTTP (`Cache-Control: no-store` sur la page et la réponse API).
    - En-tête `Referrer-Policy: no-referrer` + `<meta name="referrer" content="no-referrer">` ; CORS Fastify en liste blanche autorisant `X-Tracking-Token` ; **redaction pino** de cet en-tête ; interdiction d'écrire `raw_token`, `token_hash` ou `trackingUrl` dans les logs, `AuditLog`, `response_json`, query strings, cookies tiers ou événements analytiques.
-   - Limite assumée : le fragment provenant d'un message partagé (ex. WhatsApp) reste une capability *bearer* ; expiration et révocation en sont le filet de sécurité (ne jamais logguer ni mettre en cache).
+   - Limite assumée : le fragment provenant d'un message partagé (ex. WhatsApp) reste une capability _bearer_ ; expiration et révocation en sont le filet de sécurité (ne jamais logguer ni mettre en cache).
 
 - **Index** : `UNIQUE(token_hash)`, `(order_id, created_at)` (plusieurs tokens par commande), `(expires_at)` pour la purge.
 
@@ -252,13 +260,14 @@ RefreshSession --o RefreshSession (replaced_by_id)
 7. **`PaymentStatus` dérivé à la lecture** (§4) : fonction de `net_collected_xof`, `Order.total_xof`, `SUM(REFUND)` et de l'existence d'un `ATTEMPT` sans résultat terminal. **Aucune colonne dénormalisée sur `Order`**, aucune transition automatique de `OrderStatus`.
 
 8. **Distinction nette : annulation de commande vs annulation de tentative vs remboursement** :
-   | Action | Couche | Représentation | Encaisse ? |
-   |---|---|---|---|
-   | **Annulation de commande** | Opérationnelle | `Order.status = CANCELLED` + `OrderStatusHistory` (auteur, motif) | ne modifie pas le ledger par elle-même |
-   | **Annulation d'une tentative** | Financière, **avant confirmation** | nouvelle ligne `VOID` (`origin_payment_id → ATTEMPT`) | non ; **aucun remboursement** |
-   | **Remboursement d'un paiement confirmé** | Financière, **après confirmation** | nouvelle ligne `REFUND` (`origin_payment_id → CONFIRMED`) | restitution partielle/totale |
-   | **Échec d'une tentative** | Financière | nouvelle ligne `FAILED` (`origin_payment_id → ATTEMPT`) | non |
-   | **`CONFIRMED`** | Financière | nouvelle ligne liée à l'`ATTEMPT` + preuve | **oui** |
+
+   | Action                                   | Couche                             | Représentation                                                    | Encaisse ?                             |
+   | ---------------------------------------- | ---------------------------------- | ----------------------------------------------------------------- | -------------------------------------- |
+   | **Annulation de commande**               | Opérationnelle                     | `Order.status = CANCELLED` + `OrderStatusHistory` (auteur, motif) | ne modifie pas le ledger par elle-même |
+   | **Annulation d'une tentative**           | Financière, **avant confirmation** | nouvelle ligne `VOID` (`origin_payment_id → ATTEMPT`)             | non ; **aucun remboursement**          |
+   | **Remboursement d'un paiement confirmé** | Financière, **après confirmation** | nouvelle ligne `REFUND` (`origin_payment_id → CONFIRMED`)         | restitution partielle/totale           |
+   | **Échec d'une tentative**                | Financière                         | nouvelle ligne `FAILED` (`origin_payment_id → ATTEMPT`)           | non                                    |
+   | **`CONFIRMED`**                          | Financière                         | nouvelle ligne liée à l'`ATTEMPT` + preuve                        | **oui**                                |
    - **Aucune règle commerciale inventée** : qui peut annuler, à quel moment, et si l'annulation entraîne `VOID`, `REFUND` ou rien du tout relève de décisions **À CONFIRMER**. Aucun déclenchement automatique `CANCELLED → VOID/REFUND`.
 
 9. **Traçabilité** : chaque `INSERT` dans `Payment` et son `AuditLog` sont écrits **dans la même transaction** (acteur, `order_id`, `payment_id`, `kind`, `amount_xof`, `origin_payment_id`, `reason`/`evidence` redactée, horodatage UTC), sans secrets ni PII superflus ; consultation via `GET /admin/orders/:id/payments` + `GET /admin/audit-logs`. L'historique financier est immuable : toute correction = nouvelle ligne explicitement liée, jamais une mise à jour.
@@ -310,10 +319,10 @@ Toutes les contraintes ci-dessous sont créées par **migration SQL personnalis�
    - `CREATE CONSTRAINT TRIGGER order_delivery_invariant AFTER INSERT OR UPDATE OF fulfillment_mode ON "Order" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_order_delivery_invariant() ;`
    - `CREATE CONSTRAINT TRIGGER delivery_order_invariant AFTER INSERT OR UPDATE OF order_id OR DELETE ON "Delivery" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_delivery_order_invariant() ;`
    - La fonction vérifie, pour la (ou les) `Order.id` concernées (`NEW.id`, et `OLD.order_id`/`NEW.order_id` pour `Delivery`), au moment du `COMMIT` :
-     | `fulfillment_mode` | `COUNT(Delivery)` attendu | Sinon |
-     |---|---|---|
-     | `PICKUP` | `0` | `RAISE EXCEPTION 'PICKUP_WITH_DELIVERY'` |
-     | `DELIVERY` | `1` | `0` → `'DELIVERY_WITHOUT_DELIVERY'` ; `> 1` → `'MULTIPLE_DELIVERIES_FOR_ORDER'` (déjà bloqué par `UNIQUE`) |
+     | `fulfillment_mode` | `COUNT(Delivery)` attendu | Sinon                                                                                                      |
+     | ------------------ | ------------------------- | ---------------------------------------------------------------------------------------------------------- |
+     | `PICKUP`           | `0`                       | `RAISE EXCEPTION 'PICKUP_WITH_DELIVERY'`                                                                   |
+     | `DELIVERY`         | `1`                       | `0` → `'DELIVERY_WITHOUT_DELIVERY'` ; `> 1` → `'MULTIPLE_DELIVERIES_FOR_ORDER'` (déjà bloqué par `UNIQUE`) |
    - **Pourquoi différé** : un trigger `AFTER INSERT` immédiat sur `Order` rejetterait le flux normal (`Order` inséré avant sa `Delivery` dans la même transaction) et empêcherait toute correction multi-instructions. Le contrôle différé autorise les états intermédiaires **dans** la transaction mais **garantit l'invariant à la validation**. La transaction détient le verrou `Order` jusqu'au `COMMIT` : les écritures concurrentes sur `Order` et toute insertion de `Delivery` (qui exige `Order FOR UPDATE`) sont sérialisées, si bien que le comptage au `COMMIT` est stable sans verrou supplémentaire.
    - **Prisma** : Prisma Migrate exécute ces définitions depuis un fichier `.sql` versionné ; `$transaction` utilise `READ COMMITTED`, les triggers différés se déclenchent au `COMMIT` et l'erreur remontée par le pilote est traduite par le service en `422 ORDER_DELIVERY_INVARIANT_VIOLATION` (les tests doivent faire échouer `commit()`, pas l'`INSERT`).
 
@@ -326,7 +335,7 @@ Toutes les contraintes ci-dessous sont créées par **migration SQL personnalis�
    6. **Modification concurrente de `Order.fulfillment_mode` et d'une écriture `Delivery`** : ordre unique `Order` → `Delivery`.
       - Si `UPDATE Order → PICKUP` prend `Order` en premier : l'écriture `Delivery` bloque sur `Order FOR UPDATE` ; après commit `PICKUP`, le `BEFORE` lit `PICKUP` et rejette → état commité **`PICKUP`, 0 `Delivery`**.
       - Si l'écriture `Delivery` prend `Order` en premier : `UPDATE Order → PICKUP` bloque ; après commit de la `Delivery`, le `BEFORE UPDATE OF fulfillment_mode` verrouille la `Delivery` existante et rejette → état commité **`DELIVERY`, 1 `Delivery`**.
-      → **jamais `PICKUP + Delivery`**, sans deadlock (aucun chemin ne verrouille `Delivery` avant `Order`).
+        → **jamais `PICKUP + Delivery`**, sans deadlock (aucun chemin ne verrouille `Delivery` avant `Order`).
    7. **Changement de `order_id` sur une `Delivery`** : interdit en v1 (`DELIVERY_ORDER_ID_IMMUTABLE`) ; `UNIQUE(order_id)`, FK `RESTRICT` et triggers différés sur `OLD.order_id` **et** `NEW.order_id` constituent une défense en profondeur. Si la règle était un jour levée, la transaction devrait verrouiller les deux `Order` en ordre croissant d'`id` et satisfaire l'invariant sur les deux commandes (l'ancienne perdant sa livraison devrait passer à `PICKUP` dans la même transaction).
 
 5. **API v1** : aucun endpoint de changement de `fulfillment_mode`, aucun endpoint de suppression de `Delivery` ; les triggers protègent contre les écritures directes et les évolutions futures.
@@ -334,17 +343,22 @@ Toutes les contraintes ci-dessous sont créées par **migration SQL personnalis�
 - **Index** : `UNIQUE(order_id)` (contrainte d'unicité + index), `(status)`, `(assigned_to_staff_user_id)`.
 
 ### 3.14 LoyaltyAccount / LoyaltyTransaction (principes conservés)
+
 - **LoyaltyAccount** : `id`, `customer_account_id` FK `UNIQUE`, `is_active` **[INDISPENSABLE]** ; `balance` **[OPTIONNEL / selon règle validée : points ou compteur de commandes qualifiantes]**, `tier`, `updated_at` **[OPTIONNEL]**. Aucune donnée commerciale inventée.
 - **LoyaltyTransaction** : `id`, `loyalty_account_id` FK, `type` (`EARN`|`REDEEM`|`ADJUST`|`EXPIRE`|`REVERSE`), `created_at` **[INDISPENSABLE]** ; `order_id` FK **[OPTIONNEL]**, `delta` (entier signé ou valeur + type, **à figer avec la règle**), `reason`, `created_by_staff_user_id` FK **[OPTIONNEL]**.
 - **Contraintes** : `UNIQUE(loyalty_account_id, order_id, type)` ; protection par `IdempotencyRecord` pour toute mutation ; **append-only**.
 - **Règles** : uniquement `CustomerAccount` authentifié et éligible ; commande invitée jamais créditée automatiquement ; pas de fusion d'historique invité par téléphone ; commande annulée/non qualifiante → pas de récompense, et si un mouvement existait → `REVERSE` compensatoire ; seuils/récompense/expiration **À CONFIRMER**.
 
 ### 3.15 WasteRecord
+
 - **Rôle** : saisie simple d'invendus/pertes.
-- **Champs** : `id`, `product_name_snapshot`, `quantity` (`> 0`), `reason`, `recorded_by_staff_user_id` FK, `occurred_at` **[INDISPENSABLE]** ; `product_id` FK `SET NULL`, `notes` **[OPTIONNEL]**.
+- **Champs** : `id`, `product_name_snapshot`, `quantity` (`INTEGER > 0`, nombre d'articles/portions entiers), `reason`, `recorded_by_staff_user_id` FK, `occurred_at` **[INDISPENSABLE]** ; `product_id` FK `SET NULL`, `notes` **[OPTIONNEL]**.
+- **Motifs V1** : `SPOILAGE`, `UNSOLD`, `PREPARATION_ERROR`, `DAMAGED`, `QUALITY_ISSUE`, `OTHER` ; `notes` permet de préciser un cas `OTHER`.
+- **Snapshot produit** : si `product_id` est fourni, le nom est copié depuis le produit côté serveur ; sinon `product_name_snapshot` est saisi par le personnel.
 - **Index** : `(occurred_at DESC)`, `(product_id)`. Pas de gestion de stock complète en v1.
 
 ### 3.16 AuditLog
+
 - **Rôle** : traçabilité des actions sensibles, consultation en lecture seule.
 - **Champs** : `id`, `actor_type` (`STAFF`|`SYSTEM`|`CUSTOMER`), `action`, `entity_type`, `created_at` **[INDISPENSABLE]** ; `actor_id`, `entity_id`, `before_json`, `after_json`, `ip`, `request_id` **[OPTIONNEL]**. Référence polymorphe **logique et contrôlée** (pas de FK générique), redaction obligatoire avant écriture.
 - **Contenu financier obligatoire** : toute écriture dans `Payment` (y compris `ATTEMPT`, `FAILED`, `VOID`, `CONFIRMED`, `REFUND`) journalise `order_id`, `payment_id`, `kind`, `amount_xof`, `origin_payment_id` et l'acteur ; aucun token de suivi, mot de passe, refresh token ni donnée personnelle inutile.
@@ -413,15 +427,15 @@ Pour éviter qu'une réponse HTTP perdue (cookie non reçu par le navigateur) ne
 
 - **`OrderStatus` (proposition à valider avant LOT 4, cahier des charges §7.2)** : `PENDING` (créée) → `CONFIRMED` → `PREPARING` → `READY` → `COMPLETED` ; `CANCELLED` depuis `PENDING`/`CONFIRMED` (périmètre annulation client **À CONFIRMER**). Transitions vérifiées en transaction (`UPDATE ... WHERE status = ...`), historisées dans `OrderStatusHistory`. **Aucune transition automatique déclenchée par `PaymentStatus`, aucun délai ni seuil commercial inventé.**
 - **`PaymentStatus` (calculé à la lecture, jamais stocké)** : avec `total = Order.total_xof`, `confirmed = SUM(Payment.amount_xof) WHERE kind='CONFIRMED'`, `refunded = SUM(Payment.amount_xof) WHERE kind='REFUND'`, `net = confirmed - refunded` (tout en `BigInt`, `net >= 0` garanti par le plafond de remboursement), et `openAttempt = EXISTS(ATTEMPT sans CONFIRMED/FAILED/VOID)` :
-  | Ordre | `PaymentStatus` | Première condition satisfaite |
-  |---|---|---|
-  | 1 | `VOID` | `confirmed = 0` et `EXISTS(VOID)` et `OrderStatus = CANCELLED` (utilité exacte **À CONFIRMER** : `VOID` peut aussi rester uniquement un `Payment.kind` sans statut agrégé dédié) |
-  | 2 | `PENDING` | `confirmed = 0` et `openAttempt` (informationnel : tentative non encore confirmée, **pas** une promesse d'encaissement) |
-  | 3 | `UNPAID` | `confirmed = 0` et `refunded = 0` (aucune tentative ouverte ; uniquement `FAILED`/`VOID` le cas échéant) |
-  | 4 | `REFUNDED` | `refunded > 0` et `net = 0` |
-  | 5 | `PARTIALLY_REFUNDED` | `refunded > 0` et `0 < net < total` |
-  | 6 | `PAID` | `net = total` (surpaiement refusé par défaut, à confirmer) |
-  | 7 | `PARTIALLY_PAID` | `0 < net < total` et `refunded = 0` |
+  | Ordre | `PaymentStatus`      | Première condition satisfaite                                                                                                                                                    |
+  | ----- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | 1     | `VOID`               | `confirmed = 0` et `EXISTS(VOID)` et `OrderStatus = CANCELLED` (utilité exacte **À CONFIRMER** : `VOID` peut aussi rester uniquement un `Payment.kind` sans statut agrégé dédié) |
+  | 2     | `PENDING`            | `confirmed = 0` et `openAttempt` (informationnel : tentative non encore confirmée, **pas** une promesse d'encaissement)                                                          |
+  | 3     | `UNPAID`             | `confirmed = 0` et `refunded = 0` (aucune tentative ouverte ; uniquement `FAILED`/`VOID` le cas échéant)                                                                         |
+  | 4     | `REFUNDED`           | `refunded > 0` et `net = 0`                                                                                                                                                      |
+  | 5     | `PARTIALLY_REFUNDED` | `refunded > 0` et `0 < net < total`                                                                                                                                              |
+  | 6     | `PAID`               | `net = total` (surpaiement refusé par défaut, à confirmer)                                                                                                                       |
+  | 7     | `PARTIALLY_PAID`     | `0 < net < total` et `refunded = 0`                                                                                                                                              |
   - `ATTEMPT`, `FAILED` et `VOID` ne contribuent jamais à `net`. **Aucune mise à jour automatique de `OrderStatus`** sur variation de `PaymentStatus`.
 - **`DeliveryStatus` (proposition à valider avant LOT 6)** : `PENDING` → `ASSIGNED` → `IN_TRANSIT` → `DELIVERED` | `FAILED` ; `CANCELLED` depuis `PENDING`/`ASSIGNED` ; existe uniquement si une `Delivery` existe (jamais pour `PICKUP`).
 - **`PaymentKind`** : `ATTEMPT`, `CONFIRMED`, `FAILED`, `VOID`, `REFUND` (immuable par ligne).
@@ -431,6 +445,7 @@ Pour éviter qu'une réponse HTTP perdue (cookie non reçu par le navigateur) ne
 ---
 
 ## 5. Index & performance (cibles initiales, justifiées)
+
 - Commandes : `UNIQUE(reference_code)`, `(status, placed_at DESC)`, `(customer_account_id)`, `(guest_session_id)`, `(customer_phone)`, `(placed_at DESC)`.
 - Sessions invité / suivi : `UNIQUE(GuestOrderSession.token_hash)`, `(expires_at)`, `UNIQUE(OrderTrackingToken.token_hash)`, `(order_id, created_at)`, `(expires_at)`.
 - Catalogue : `UNIQUE(slug)`, `(category_id, is_active, is_available, position)`.
@@ -440,6 +455,7 @@ Pour éviter qu'une réponse HTTP perdue (cookie non reçu par le navigateur) ne
 - Ne pas sur-indexer avant mesure sur données réelles.
 
 ## 6. Règles de suppression et conservation
+
 - FK `RESTRICT` par défaut ; `CASCADE` uniquement pour `OrderItem`/`OrderItemOption` ; `SET NULL` pour références historiques optionnelles (`product_id`, `product_option_id`).
 - **Immuables (aucune suppression ni modification)** : `Payment` (trigger dédié), `Delivery` (suppression physique interdite par `BEFORE DELETE`, §3.13.1), `OrderStatusHistory`, `Order`, `LoyaltyTransaction`, `AuditLog`.
 - **Purge métadonnées uniquement, selon politique à confirmer** : `IdempotencyRecord` (après fenêtre de réessai ≥ 72 h recommandée), `RefreshSession` expirées, `GuestOrderSession` expirées/révoquées (sans toucher aux `Order` historiques liés), `OrderTrackingToken` expirées/révoquées.
@@ -447,6 +463,7 @@ Pour éviter qu'une réponse HTTP perdue (cookie non reçu par le navigateur) ne
 - Export/suppression de données personnelles sur demande : procédure à définir (LOT 8), hors v1.
 
 ## 7. Décisions classées
+
 - **VALIDÉ (propriétaire / AGENTS / CDC)** : Bénin v1 ; `XOF` devise de référence sans sous-unité dans les paiements courants ; fuseau initial `Africa/Porto-Novo` ; un seul restaurant ; PostgreSQL source de vérité ; commande invitée ; fidélité comptes authentifiés ; pas de fusion auto par téléphone ; append-only financier et historique ; « une commande n'est pas un paiement » ; pas de confirmation sans preuve ; pas de moyens ni règles commerciales inventés.
 - **RECOMMANDATION** : suffixe `*_xof` + `BIGINT` entier + chaîne JSON + `BigInt` Flutter, sans multi-devises ; `RestaurantConfig.id SMALLINT CHECK (id=1)` ; `IdempotencyRecord` à transaction unique `(operation, actor_scope, key)` avec identité invité `GuestOrderSession` (cookie `__Host-` opaque, jamais le téléphone) ; `RefreshSession` 2 FK + CHECK ; `Payment` ledger immuable à `kind` + `origin_payment_id` + `PaymentStatus` calculé ; `OrderTrackingToken` **option B** (HMAC seul, renvoi explicite, fragment + CSP stricte) ; `Delivery` à invariant d'existence vérifié par triggers `BEFORE` + contraintes différées et ordre de verrous `Order` → `Delivery` ; fuseau configurable + UTC ; machines à états proposées §4 ; index justifiés §5.
 - **À CONFIRMER** : fenêtre exacte de rétention `IdempotencyRecord` et TTL `GuestOrderSession` (30 j proposés), durée de validité du lien de suivi (30 j proposés) et option A vs B, politique d'envoi du lien (renvoi API/WhatsApp), accepts surpaiement, utilité d'un `PaymentStatus=VOID`, états/transitions définitifs, identifiant/auth client, durées tokens, règles fidélité, zones/frais/horaires/menu/prix, usage des 5 JPEG `references/`.

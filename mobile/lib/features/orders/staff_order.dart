@@ -172,25 +172,37 @@ class StaffOrderOption {
 
 class StaffOrderDelivery {
   const StaffOrderDelivery({
+    required this.id,
     required this.status,
     required this.addressLine,
     this.zone,
     this.instructions,
+    this.assignedToStaffUserId,
+    this.dispatchedAt,
+    this.deliveredAt,
   });
 
   factory StaffOrderDelivery.fromJson(Map<String, Object?> json) {
     return StaffOrderDelivery(
+      id: _string(json, 'id'),
       status: _string(json, 'status'),
       addressLine: _string(json, 'addressLine'),
       zone: _optionalString(json['zone']),
       instructions: _optionalString(json['instructions']),
+      assignedToStaffUserId: _optionalString(json['assignedToStaffUserId']),
+      dispatchedAt: _optionalDate(json['dispatchedAt']),
+      deliveredAt: _optionalDate(json['deliveredAt']),
     );
   }
 
+  final String id;
   final String status;
   final String addressLine;
   final String? zone;
   final String? instructions;
+  final String? assignedToStaffUserId;
+  final DateTime? dispatchedAt;
+  final DateTime? deliveredAt;
 }
 
 class OrderStatusHistory {
@@ -279,3 +291,6 @@ String _money(Map<String, Object?> json, String key) {
 }
 
 String? _optionalString(Object? value) => value is String ? value : null;
+
+DateTime? _optionalDate(Object? value) =>
+    value is String ? DateTime.tryParse(value) : null;

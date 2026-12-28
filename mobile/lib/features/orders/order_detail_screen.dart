@@ -4,6 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/api_client.dart';
 import '../../core/auth/staff_profile.dart';
 import '../../theme/app_theme.dart';
+import '../operations/operations_providers.dart';
+import '../operations/operations_repository.dart';
+import '../operations/payments_section.dart';
 import 'orders_providers.dart';
 import 'staff_order.dart';
 
@@ -67,6 +70,15 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
               _OrderHeader(order: value),
               const SizedBox(height: 14),
               _CustomerSection(customer: value.customer),
+              if (widget.profile.canReadPayments ||
+                  widget.profile.canRecordPayments) ...[
+                const SizedBox(height: 14),
+                PaymentsSection(
+                  orderId: value.id,
+                  orderTotalXof: value.totalXof,
+                  profile: widget.profile,
+                ),
+              ],
               const SizedBox(height: 14),
               _ItemsSection(items: value.items),
               if (value.notes != null && value.notes!.isNotEmpty) ...[
@@ -87,9 +99,15 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                   child: Text(value.pickupInstructions!),
                 ),
               ],
-              if (value.delivery != null) ...[
+              if (value.delivery != null &&
+                  (widget.profile.canReadDeliveries ||
+                      widget.profile.canUpdateDeliveries)) ...[
                 const SizedBox(height: 14),
-                _DeliverySection(delivery: value.delivery!),
+                _DeliverySection(
+                  orderId: value.id,
+                  delivery: value.delivery!,
+                  profile: widget.profile,
+                ),
               ],
               const SizedBox(height: 14),
               _StatusHistorySection(history: value.statusHistory),
@@ -453,37 +471,155 @@ class _OrderItemTile extends StatelessWidget {
   }
 }
 
-class _DeliverySection extends StatelessWidget {
-  const _DeliverySection({required this.delivery});
+class _DeliverySection extends ConsumerWidget {
+  const _DeliverySection({
+    required this.orderId,
+    required this.delivery,
+    required this.profile,
+  });
 
+  final String orderId;
   final StaffOrderDelivery delivery;
+  final StaffProfile profile;
 
   @override
-  Widget build(BuildContext context) {
-    return _InformationCard(
-      title: 'Livraison · ${delivery.status}',
-      icon: Icons.delivery_dining_outlined,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(delivery.addressLine),
-          if (delivery.zone != null) ...[
-            const SizedBox(height: 5),
-            Text(
-              delivery.zone!,
-              style: const TextStyle(color: AppColors.muted),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final nextStatuses = _deliveryTransitions[delivery.status] ?? const [];
+    final canAssignSelf =
+        profile.canUpdateDeliveries &&
+        delivery.status == 'PENDING' &&
+        delivery.assignedToStaffUserId == null;
+    return Column(
+      children: [
+        _InformationCard(
+          title: 'Livraison · ${deliveryStatusLabel(delivery.status)}',
+          icon: Icons.delivery_dining_outlined,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(delivery.addressLine),
+              if (delivery.zone != null) ...[
+                const SizedBox(height: 5),
+                Text(
+                  delivery.zone!,
+                  style: const TextStyle(color: AppColors.muted),
+                ),
+              ],
+              if (delivery.instructions != null &&
+                  delivery.instructions!.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text('Instructions : ${delivery.instructions}'),
+              ],
+              if (delivery.assignedToStaffUserId != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Affectée au membre : ${delivery.assignedToStaffUserId}',
+                  style: const TextStyle(color: AppColors.muted, fontSize: 12),
+                ),
+              ],
+              if (delivery.status == 'PENDING' &&
+                  delivery.assignedToStaffUserId == null)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text(
+                    'Une affectation est nécessaire avant de démarrer la livraison.',
+                    style: TextStyle(color: AppColors.muted, fontSize: 12),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (profile.canUpdateDeliveries &&
+            (canAssignSelf || nextStatuses.isNotEmpty)) ...[
+          const SizedBox(height: 10),
+          if (canAssignSelf)
+            OutlinedButton.icon(
+              onPressed: () => _updateDelivery(
+                context,
+                ref,
+                deliveryId: delivery.id,
+                changes: {
+                  'assignedToStaffUserId': profile.id,
+                  'status': 'ASSIGNED',
+                },
+              ),
+              icon: const Icon(Icons.person_add_alt_1),
+              label: const Text('M’affecter cette livraison'),
             ),
-          ],
-          if (delivery.instructions != null &&
-              delivery.instructions!.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text('Instructions : ${delivery.instructions}'),
-          ],
+          if (nextStatuses.isNotEmpty)
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final status in nextStatuses)
+                  OutlinedButton(
+                    onPressed:
+                        status == 'ASSIGNED' &&
+                            delivery.assignedToStaffUserId == null
+                        ? null
+                        : () => _updateDelivery(
+                            context,
+                            ref,
+                            deliveryId: delivery.id,
+                            changes: {'status': status},
+                          ),
+                    child: Text('→ ${deliveryStatusLabel(status)}'),
+                  ),
+              ],
+            ),
         ],
-      ),
+      ],
     );
   }
+
+  Future<void> _updateDelivery(
+    BuildContext context,
+    WidgetRef ref, {
+    required String deliveryId,
+    required Map<String, Object?> changes,
+  }) async {
+    try {
+      await ref
+          .read(operationsRepositoryProvider)
+          .updateDelivery(deliveryId: deliveryId, changes: changes);
+      ref.invalidate(orderDetailProvider(orderId));
+      ref.invalidate(ordersProvider);
+      ref.invalidate(deliveriesProvider);
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Livraison mise à jour.')));
+      }
+    } on ApiException catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error.message),
+            backgroundColor: AppColors.danger,
+          ),
+        );
+      }
+    } on FormatException catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error.message),
+            backgroundColor: AppColors.danger,
+          ),
+        );
+      }
+    }
+  }
 }
+
+const _deliveryTransitions = <String, List<String>>{
+  'PENDING': ['ASSIGNED', 'CANCELLED'],
+  'ASSIGNED': ['IN_TRANSIT', 'FAILED', 'CANCELLED'],
+  'IN_TRANSIT': ['DELIVERED', 'FAILED'],
+  'DELIVERED': [],
+  'FAILED': [],
+  'CANCELLED': [],
+};
 
 class _StatusHistorySection extends StatelessWidget {
   const _StatusHistorySection({required this.history});

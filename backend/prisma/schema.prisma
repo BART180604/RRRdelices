@@ -25,23 +25,24 @@ model StaffUser {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  staffRoles          StaffUserRole[]
-  refreshSessions     RefreshSession[]
-  auditLogs           AuditLog[]
-  statusChanges       OrderStatusHistory[]
-  recordedPayments    Payment[]
-  assignedDeliveries  Delivery[]
+  staffRoles            StaffUserRole[]
+  refreshSessions       RefreshSession[]
+  auditLogs             AuditLog[]
+  statusChanges         OrderStatusHistory[]
+  recordedPayments      Payment[]
+  assignedDeliveries    Delivery[]
+  wasteRecords          WasteRecord[]
   createdTrackingTokens OrderTrackingToken[]
 
   @@map("staff_user")
 }
 
 model Role {
-  id          String   @id @default(uuid()) @db.Uuid
-  code        String   @unique
-  name        String
-  isActive    Boolean  @default(true) @map("is_active")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique
+  name      String
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   permissions RolePermission[]
   staffRoles  StaffUserRole[]
@@ -50,8 +51,8 @@ model Role {
 }
 
 model Permission {
-  id          String   @id @default(uuid()) @db.Uuid
-  code        String   @unique
+  id          String @id @default(uuid()) @db.Uuid
+  code        String @unique
   description String
 
   roles RolePermission[]
@@ -84,15 +85,15 @@ model StaffUserRole {
 }
 
 model CustomerAccount {
-  id             String    @id @default(uuid()) @db.Uuid
-  email          String    @unique
-  fullName       String    @map("full_name")
-  passwordHash   String    @map("password_hash")
-  phone          String?   @unique
-  isActive       Boolean   @default(false) @map("is_active")
+  id              String    @id @default(uuid()) @db.Uuid
+  email           String    @unique
+  fullName        String    @map("full_name")
+  passwordHash    String    @map("password_hash")
+  phone           String?   @unique
+  isActive        Boolean   @default(false) @map("is_active")
   emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(6)
-  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   otpChallenges   OtpChallenge[]
   refreshSessions RefreshSession[]
@@ -145,18 +146,18 @@ model RefreshSession {
 }
 
 model AuditLog {
-  id                String   @id @default(uuid()) @db.Uuid
-  actorStaffUserId  String?  @map("actor_staff_user_id") @db.Uuid
-  actorCustomerId   String?  @map("actor_customer_id") @db.Uuid
-  action            String
-  entityType        String   @map("entity_type")
-  entityId          String   @map("entity_id")
-  beforeSnapshot    Json?    @map("before_snapshot")
-  afterSnapshot     Json?    @map("after_snapshot")
-  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id               String   @id @default(uuid()) @db.Uuid
+  actorStaffUserId String?  @map("actor_staff_user_id") @db.Uuid
+  actorCustomerId  String?  @map("actor_customer_id") @db.Uuid
+  action           String
+  entityType       String   @map("entity_type")
+  entityId         String   @map("entity_id")
+  beforeSnapshot   Json?    @map("before_snapshot")
+  afterSnapshot    Json?    @map("after_snapshot")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  actorStaffUser  StaffUser?       @relation(fields: [actorStaffUserId], references: [id], onDelete: SetNull)
-  actorCustomer   CustomerAccount? @relation(fields: [actorCustomerId], references: [id], onDelete: SetNull)
+  actorStaffUser StaffUser?       @relation(fields: [actorStaffUserId], references: [id], onDelete: SetNull)
+  actorCustomer  CustomerAccount? @relation(fields: [actorCustomerId], references: [id], onDelete: SetNull)
 
   @@index([action, createdAt])
   @@index([entityType, entityId])
@@ -180,23 +181,24 @@ model Category {
 }
 
 model Product {
-  id          String   @id @default(uuid()) @db.Uuid
-  categoryId  String   @map("category_id") @db.Uuid
-  name        String
-  slug        String   @unique
-  basePriceXof BigInt  @map("base_price_xof")
-  isActive    Boolean  @default(true) @map("is_active")
-  isAvailable Boolean  @default(true) @map("is_available")
-  position    Int
-  description String?
-  imageUrl    String?  @map("image_url")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id           String   @id @default(uuid()) @db.Uuid
+  categoryId   String   @map("category_id") @db.Uuid
+  name         String
+  slug         String   @unique
+  basePriceXof BigInt   @map("base_price_xof")
+  isActive     Boolean  @default(true) @map("is_active")
+  isAvailable  Boolean  @default(true) @map("is_available")
+  position     Int
+  description  String?
+  imageUrl     String?  @map("image_url")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  category      Category              @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  optionGroups  ProductOptionGroup[]
-  orderItems    OrderItem[]
-  reviews       ProductReview[]
+  category     Category             @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  optionGroups ProductOptionGroup[]
+  orderItems   OrderItem[]
+  reviews      ProductReview[]
+  wasteRecords WasteRecord[]
 
   @@index([categoryId, isActive, isAvailable, position])
   @@map("product")
@@ -211,7 +213,7 @@ model ProductOptionGroup {
   position   Int
   isRequired Boolean @default(false) @map("is_required")
 
-  product Product          @relation(fields: [productId], references: [id], onDelete: Restrict)
+  product Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
   options ProductOption[]
 
   @@index([productId, position])
@@ -226,8 +228,8 @@ model ProductOption {
   isAvailable   Boolean @default(true) @map("is_available")
   position      Int
 
-  group             ProductOptionGroup @relation(fields: [groupId], references: [id], onDelete: Restrict)
-  orderItemOptions  OrderItemOption[]
+  group            ProductOptionGroup @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  orderItemOptions OrderItemOption[]
 
   @@index([groupId, position])
   @@map("product_option")
@@ -246,15 +248,33 @@ model DeliveryZone {
   @@map("delivery_zone")
 }
 
+model WasteRecord {
+  id                    String   @id @default(uuid()) @db.Uuid
+  productId             String?  @map("product_id") @db.Uuid
+  productNameSnapshot   String   @map("product_name_snapshot")
+  quantity              Int
+  reason                String
+  recordedByStaffUserId String   @map("recorded_by_staff_user_id") @db.Uuid
+  occurredAt            DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  notes                 String?
+
+  product         Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
+  recordedByStaff StaffUser @relation(fields: [recordedByStaffUserId], references: [id], onDelete: Restrict)
+
+  @@index([occurredAt(sort: Desc)])
+  @@index([productId])
+  @@map("waste_record")
+}
+
 // Identité de session invité : capability de navigateur, aucune donnée personnelle.
 model GuestOrderSession {
-  id             String    @id @default(uuid()) @db.Uuid
-  tokenHash      String    @unique @map("token_hash")
-  tokenKeyVersion Int      @map("token_key_version") @db.SmallInt
-  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(6)
-  lastSeenAt     DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(6)
-  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(6)
+  id              String    @id @default(uuid()) @db.Uuid
+  tokenHash       String    @unique @map("token_hash")
+  tokenKeyVersion Int       @map("token_key_version") @db.SmallInt
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt       DateTime  @map("expires_at") @db.Timestamptz(6)
+  lastSeenAt      DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  revokedAt       DateTime? @map("revoked_at") @db.Timestamptz(6)
 
   orders         Order[]
   trackingTokens OrderTrackingToken[]
@@ -264,16 +284,16 @@ model GuestOrderSession {
 }
 
 model IdempotencyRecord {
-  id          String    @id @default(uuid()) @db.Uuid
-  operation   String
-  actorScope  String    @map("actor_scope")
-  key         String
-  requestHash String    @map("request_hash")
-  status      String
-  responseJson Json?    @map("response_json")
-  resourceId  String?   @map("resource_id") @db.Uuid
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  completedAt DateTime? @map("completed_at") @db.Timestamptz(6)
+  id           String    @id @default(uuid()) @db.Uuid
+  operation    String
+  actorScope   String    @map("actor_scope")
+  key          String
+  requestHash  String    @map("request_hash")
+  status       String
+  responseJson Json?     @map("response_json")
+  resourceId   String?   @map("resource_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  completedAt  DateTime? @map("completed_at") @db.Timestamptz(6)
 
   @@unique([operation, actorScope, key])
   @@index([createdAt])
@@ -303,8 +323,8 @@ model Order {
   cancelledAt        DateTime? @map("cancelled_at") @db.Timestamptz(6)
   updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  customerAccount CustomerAccount?      @relation(fields: [customerAccountId], references: [id], onDelete: Restrict)
-  guestSession    GuestOrderSession?    @relation(fields: [guestSessionId], references: [id], onDelete: Restrict)
+  customerAccount CustomerAccount?     @relation(fields: [customerAccountId], references: [id], onDelete: Restrict)
+  guestSession    GuestOrderSession?   @relation(fields: [guestSessionId], references: [id], onDelete: Restrict)
   items           OrderItem[]
   statusHistory   OrderStatusHistory[]
   trackingTokens  OrderTrackingToken[]
@@ -329,8 +349,8 @@ model OrderItem {
   lineTotalXof        BigInt  @map("line_total_xof")
   notes               String?
 
-  order   Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product Product?           @relation(fields: [productId], references: [id], onDelete: SetNull)
+  order   Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product?          @relation(fields: [productId], references: [id], onDelete: SetNull)
   options OrderItemOption[]
 
   @@index([orderId])
@@ -339,14 +359,14 @@ model OrderItem {
 }
 
 model OrderItemOption {
-  id                     String  @id @default(uuid()) @db.Uuid
-  orderItemId            String  @map("order_item_id") @db.Uuid
-  productOptionId        String? @map("product_option_id") @db.Uuid
-  optionGroupNameSnapshot String @map("option_group_name_snapshot")
-  optionNameSnapshot     String  @map("option_name_snapshot")
-  priceDeltaXof          BigInt  @map("price_delta_xof")
+  id                      String  @id @default(uuid()) @db.Uuid
+  orderItemId             String  @map("order_item_id") @db.Uuid
+  productOptionId         String? @map("product_option_id") @db.Uuid
+  optionGroupNameSnapshot String  @map("option_group_name_snapshot")
+  optionNameSnapshot      String  @map("option_name_snapshot")
+  priceDeltaXof           BigInt  @map("price_delta_xof")
 
-  orderItem    OrderItem      @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  orderItem     OrderItem      @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
   productOption ProductOption? @relation(fields: [productOptionId], references: [id], onDelete: SetNull)
 
   @@index([orderItemId])
@@ -363,7 +383,7 @@ model OrderStatusHistory {
   reason               String?
   createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  order     Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  order     Order      @relation(fields: [orderId], references: [id], onDelete: Restrict)
   staffUser StaffUser? @relation(fields: [changedByStaffUserId], references: [id], onDelete: Restrict)
 
   @@index([orderId, createdAt])
@@ -372,19 +392,19 @@ model OrderStatusHistory {
 
 // Option B : hash HMAC seul, jamais de token réversible ni de colonne token_encrypted.
 model OrderTrackingToken {
-  id                       String    @id @default(uuid()) @db.Uuid
-  orderId                  String    @map("order_id") @db.Uuid
-  tokenHash                String    @unique @map("token_hash")
-  tokenKeyVersion          Int       @map("token_key_version") @db.SmallInt
-  createdAt                DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  expiresAt                DateTime  @map("expires_at") @db.Timestamptz(6)
-  revokedAt                DateTime? @map("revoked_at") @db.Timestamptz(6)
-  createdByGuestSessionId  String?   @map("created_by_guest_session_id") @db.Uuid
-  createdByStaffUserId     String?   @map("created_by_staff_user_id") @db.Uuid
+  id                      String    @id @default(uuid()) @db.Uuid
+  orderId                 String    @map("order_id") @db.Uuid
+  tokenHash               String    @unique @map("token_hash")
+  tokenKeyVersion         Int       @map("token_key_version") @db.SmallInt
+  createdAt               DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt               DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt               DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdByGuestSessionId String?   @map("created_by_guest_session_id") @db.Uuid
+  createdByStaffUserId    String?   @map("created_by_staff_user_id") @db.Uuid
 
-  order            Order              @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  guestSession     GuestOrderSession? @relation(fields: [createdByGuestSessionId], references: [id], onDelete: Restrict)
-  staffUser        StaffUser?         @relation(fields: [createdByStaffUserId], references: [id], onDelete: Restrict)
+  order        Order              @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  guestSession GuestOrderSession? @relation(fields: [createdByGuestSessionId], references: [id], onDelete: Restrict)
+  staffUser    StaffUser?         @relation(fields: [createdByStaffUserId], references: [id], onDelete: Restrict)
 
   @@index([orderId, createdAt])
   @@index([expiresAt])
@@ -415,23 +435,23 @@ model Delivery {
 
 // Ledger financier append-only : aucun champ status mutable, origine FK composite en SQL.
 model Payment {
-  id                     String   @id @default(uuid()) @db.Uuid
-  orderId                String   @map("order_id") @db.Uuid
-  kind                   String
-  amountXof              BigInt   @map("amount_xof")
-  originPaymentId        String?  @map("origin_payment_id") @db.Uuid
-  method                 String
-  isManualConfirmation   Boolean  @default(false) @map("is_manual_confirmation")
-  recordedByStaffUserId  String?  @map("recorded_by_staff_user_id") @db.Uuid
-  confirmedAt            DateTime? @map("confirmed_at") @db.Timestamptz(6)
-  evidence               String?
-  reason                 String?
-  notes                  String?
-  provider               String?
-  providerReference      String?  @map("provider_reference")
-  providerEvidenceJson   Json?    @map("provider_evidence_json")
-  providerEventId        String?  @map("provider_event_id")
-  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id                    String    @id @default(uuid()) @db.Uuid
+  orderId               String    @map("order_id") @db.Uuid
+  kind                  String
+  amountXof             BigInt    @map("amount_xof")
+  originPaymentId       String?   @map("origin_payment_id") @db.Uuid
+  method                String
+  isManualConfirmation  Boolean   @default(false) @map("is_manual_confirmation")
+  recordedByStaffUserId String?   @map("recorded_by_staff_user_id") @db.Uuid
+  confirmedAt           DateTime? @map("confirmed_at") @db.Timestamptz(6)
+  evidence              String?
+  reason                String?
+  notes                 String?
+  provider              String?
+  providerReference     String?   @map("provider_reference")
+  providerEvidenceJson  Json?     @map("provider_evidence_json")
+  providerEventId       String?   @map("provider_event_id")
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   order     Order      @relation(fields: [orderId], references: [id], onDelete: Restrict)
   staffUser StaffUser? @relation(fields: [recordedByStaffUserId], references: [id], onDelete: Restrict)
@@ -443,15 +463,15 @@ model Payment {
 }
 
 model ProductReview {
-  id                String           @id @default(uuid()) @db.Uuid
-  productId         String           @map("product_id") @db.Uuid
-  customerAccountId String?          @map("customer_account_id") @db.Uuid
-  authorName        String           @map("author_name")
-  rating            Int              @db.SmallInt
+  id                String   @id @default(uuid()) @db.Uuid
+  productId         String   @map("product_id") @db.Uuid
+  customerAccountId String?  @map("customer_account_id") @db.Uuid
+  authorName        String   @map("author_name")
+  rating            Int      @db.SmallInt
   comment           String
-  isVisible         Boolean          @default(true) @map("is_visible")
-  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  isVisible         Boolean  @default(true) @map("is_visible")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   product         Product          @relation(fields: [productId], references: [id], onDelete: Cascade)
   customerAccount CustomerAccount? @relation(fields: [customerAccountId], references: [id], onDelete: SetNull)
@@ -460,4 +480,3 @@ model ProductReview {
   @@index([customerAccountId])
   @@map("product_review")
 }
-

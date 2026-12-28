@@ -69,6 +69,22 @@ class ApiClient {
     return _decodeObject(response);
   }
 
+  Future<Map<String, Object?>> patchMap(
+    String path, {
+    Map<String, Object?> body = const {},
+    Map<String, String> headers = const {},
+    bool authenticated = true,
+  }) async {
+    final response = await _request(
+      'PATCH',
+      path,
+      body: body,
+      headers: headers,
+      authenticated: authenticated,
+    );
+    return _decodeObject(response);
+  }
+
   Future<void> postVoid(
     String path, {
     Map<String, Object?> body = const {},
