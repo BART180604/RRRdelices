@@ -8,8 +8,8 @@
 ## 1. Informations générales
 
 -   **Projet :** Triple R Délices
--   **Statut :** parcours client relié aux API ; console staff commandes/paiements/livraisons et catalogue implémentés. Vérifications techniques du LOT 3 passées ; validation propriétaire et réception des maquettes restent à confirmer.
--   **Lot en cours :** LOT 3 (catalogue/site public) ; LOT 4/6 côté backend déjà présents.
+-   **Statut :** parcours client relié aux API ; console staff commandes/paiements/livraisons et catalogue implémentés. LOT 3 validé par le propriétaire ; maquettes différées à sa demande.
+-   **Lot en cours :** LOT 5 (application Flutter) ; LOT 3 validé, LOT 4/6 côté backend déjà présents.
 -   **Dernière mise à jour :** 28 décembre 2026
 -   **Branche Git :** `lot-3-catalogue` (branche de travail du LOT 3)
 -   **Commit de référence :** `47c0c13` (base de la branche LOT 3)
@@ -44,7 +44,7 @@ catalogue et les zones de livraison ne sont pas renseignés par le propriétaire
   LOT 0 --- Audit et architecture             Validé par le propriétaire
   LOT 1 --- Fondation technique               Implémenté et vérifié
   LOT 2 --- Authentification et permissions   Revu (bug corrigé, tests ajoutés) ; validation propriétaire À CONFIRMER
-  LOT 3 --- Catalogue et site public          API, intégration, seed idempotent, build, Redis dégradé, disponibilité admin→public et responsive vérifiés ; validation propriétaire/maquettes reste à confirmer.
+  LOT 3 --- Catalogue et site public          Validé par le propriétaire le 28 décembre 2026 ; maquettes différées à sa demande après validation des critères techniques.
   LOT 4 --- Commandes                         Implémenté et vérifié ; validation propriétaire À CONFIRMER (`docs/architecture/LOT_4_6_TODO.md`)
   LOT 5 --- Application Flutter               Non commencé       
   LOT 6 --- Opérations                        Implémenté et vérifié ; validation propriétaire À CONFIRMER (`docs/architecture/LOT_4_6_TODO.md`)
@@ -161,13 +161,13 @@ Ne pas laisser une décision en attente bloquer les travaux indépendants.
 
 ## 7. Prochaine action
 
-**Action suivante :** obtenir la validation propriétaire des écrans/maquettes et
-des décisions commerciales restant en attente. La revue Owner, les tests
-d'intégration, la migration/seed sur base jetable, le test Redis dégradé, le
-parcours disponibilité admin→catalogue public et les vérifications responsive
-sont effectués. Ne pas appliquer la migration catalogue ni relancer le seed sur
-la base persistante sans autorisation explicite. Le preview est maintenu sur
-les ports 3000/3001.
+**Action suivante :** commencer le LOT 5 (application Flutter) selon
+`docs/architecture/IMPLEMENTATION_PLAN.md` ; aucune base Flutter n'existe encore.
+Le propriétaire a validé le LOT 3 sans maquettes et a différé leur intégration.
+Les décisions commerciales encore en attente ne doivent pas être inventées.
+Ne pas appliquer la migration catalogue ni relancer le seed sur la base
+persistante sans autorisation explicite. Le preview est maintenu sur les ports
+3000/3001.
 
 La validation formelle du LOT 2 reste **À CONFIRMER** (revue effectuée :
 15 tests unitaires + 11 tests d'intégration au vert, bug de révocation de

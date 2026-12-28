@@ -1,10 +1,10 @@
 # TODO — LOT 3 : Catalogue & site public (Triple R Délices)
 
-> **Statut** : validations techniques passées — lecture publique, parcours
-> client jusqu'au choix retrait/livraison, API admin catalogue, seed idempotent,
-> intégration, build, Redis dégradé et revue responsive sont vérifiés.
-> Validation propriétaire et maquettes restent à confirmer avant de clore
-> formellement le lot.
+> **Statut** : validé par le propriétaire le 28 décembre 2026 après réussite des
+> critères techniques ; le propriétaire a choisi de différer les maquettes.
+> Lecture publique, parcours client jusqu'au choix retrait/livraison, API admin
+> catalogue, seed idempotent, intégration, build, Redis dégradé et responsive
+> ont été vérifiés.
 > **Dépendance** : LOT 1 (implémenté et vérifié) et LOT 2 (implémenté, revue
 > effectuée — voir `agents/PROJECT_STATUS.md` ; validation propriétaire du
 > LOT 2 **À CONFIRMER** avant toute publication).
@@ -102,7 +102,7 @@
 - [x] L'inventaire des écrans (public + staff) est transmis au propriétaire
       pour création des maquettes — voir le rapport de session ; l'agent ne
       produit pas les maquettes.
-- [ ] Intégrer les maquettes reçues sans changer le périmètre du lot.
+- [x] Le propriétaire valide le LOT 3 sans maquettes ; leur intégration est différée à sa demande.
 
 ## 9. Revue frontend (skills, sans installation automatique)
 
