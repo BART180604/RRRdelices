@@ -1,8 +1,10 @@
 # TODO — LOT 3 : Catalogue & site public (Triple R Délices)
 
-> **Statut** : en cours — lecture publique, parcours client, API admin catalogue et
-> onglet staff de gestion sont implémentés ; revue authentifiée et critères de
-> sortie LOT 3 restent à finaliser.
+> **Statut** : validation technique principale passée — lecture publique,
+> parcours client, API admin catalogue, seed idempotent, intégration, build et
+> revue responsive sont vérifiés. Le test Redis absent, la vérification
+> disponibilité admin→public, la validation propriétaire et les maquettes
+> restent à confirmer avant de clore formellement le lot.
 > **Dépendance** : LOT 1 (implémenté et vérifié) et LOT 2 (implémenté, revue
 > effectuée — voir `agents/PROJECT_STATUS.md` ; validation propriétaire du
 > LOT 2 **À CONFIRMER** avant toute publication).
@@ -97,7 +99,7 @@
 
 ## 8. Écrans et maquettes
 
-- [ ] L'inventaire des écrans (public + staff) est transmis au propriétaire
+- [x] L'inventaire des écrans (public + staff) est transmis au propriétaire
       pour création des maquettes — voir le rapport de session ; l'agent ne
       produit pas les maquettes.
 - [ ] Intégrer les maquettes reçues sans changer le périmètre du lot.
@@ -108,7 +110,7 @@
 |---|-------|--------|
 | 9.1 | Skills de revue uniquement | `regle-60-30-10`, `audit-site-7-regles` (présents dans `agents/skills/`), `analyse-logo` si logo fourni — **aucune installation automatique** (`FRONTEND_SKILLS_AUDIT.md`). |
 | 9.2 | Accessibilité de base | Navigation clavier, contrastes, `aria-label` sur les boutons icônes, alt des images. |
-| 9.3 | Responsive mobile-first | Vérifié sur viewport mobile et desktop. |
+| 9.3 | Responsive mobile-first | Console staff vérifiée à 390, 768 et 1280 px ; aucun débordement horizontal. |
 
 ## 10. Tests obligatoires LOT 3
 
@@ -127,15 +129,15 @@
 
 ## 11. Critères d'acceptation globaux (« terminé » LOT 3)
 
-- [ ] Menu public alimenté par PostgreSQL (pas de source statique présentée comme réelle).
+- [x] Menu public alimenté par PostgreSQL (pas de source statique présentée comme réelle).
 - [ ] Changement de disponibilité admin reflété côté public (avec cache invalidé).
-- [ ] Responsive mobile-first ; états chargement/erreur/vide présents.
-- [ ] Aucune information commerciale inventée (prix réels : **À CONFIRMER**).
-- [ ] Backend : lint, typecheck, tests unitaires + intégration au vert.
-- [ ] Frontend : lint + build au vert.
-- [ ] Migration testée sur base vierge ; aucun secret committé.
-- [ ] `agents/PROJECT_STATUS.md` mis à jour.
-- [ ] Toute vérification non exécutée signalée explicitement.
+- [x] Responsive mobile-first ; états chargement/erreur/vide présents.
+- [x] Aucune information commerciale inventée (prix réels : **À CONFIRMER**).
+- [x] Backend : lint, typecheck, tests unitaires + intégration au vert.
+- [x] Frontend : lint + typecheck + build au vert.
+- [x] Migration testée sur base vierge ; aucun secret committé.
+- [x] `agents/PROJECT_STATUS.md` mis à jour.
+- [x] Toute vérification non exécutée signalée explicitement.
 
 ## 12. Risques LOT 3
 
@@ -150,12 +152,12 @@
 
 ## 13. Ordre d'exécution recommandé (micro-tâches)
 
-1. Modèle/migration catalogue → vérification sur base vierge et tests de contraintes (en attente)
+1. Modèle/migration catalogue → vérifié sur base jetable, contraintes testées
 2. API publique et admin (RBAC, validation, audit) → implémentées ; tests ciblés au vert
-3. Console staff catalogue → implémentée ; revue navigateur authentifiée à exécuter
-4. Seed démo → script présent ; idempotence à vérifier sans toucher à la base persistante
-5. Revue skills + accessibilité + responsive
-6. Tests d'intégration, critères de disponibilité/Redis, puis mise à jour du statut
+3. Console staff catalogue → implémentée ; revue navigateur authentifiée et responsive effectuée
+4. Seed démo → script présent ; idempotence vérifiée sur base jetable, sans toucher à la base persistante
+5. Revue skills + accessibilité + responsive → revue responsive effectuée ; autres validations restantes à documenter
+6. Tests d'intégration effectués ; vérification disponibilité/Redis et validation propriétaire restent en attente
 
 ---
 

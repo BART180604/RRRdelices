@@ -663,7 +663,7 @@ export default function StaffOperationsPage() {
                     Accès limité aux opérations autorisées pour votre compte.
                   </p>
                 </div>
-                <nav aria-label="Sections opérations" className="flex gap-2">
+                <nav aria-label="Sections opérations" className="flex flex-wrap gap-2">
                   {availableTabs.map((tab) => (
                     <button
                       key={tab}
