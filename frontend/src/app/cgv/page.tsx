@@ -9,7 +9,7 @@ export default function CgvPage() {
       <section>
         <h2 className="text-base font-bold text-neutral-950">Objet</h2>
         <p className="mt-2">
-          Les présentes conditions encadrent la consultation du site Triple R Délices et la passation de commandes de plats et boissons sur place, à emporter ou en livraison. Les prix affichés actuellement sont des valeurs de démonstration en XOF.
+          Les présentes conditions encadrent la consultation du site Triple R Délices et la passation de commandes de plats et boissons sur place, à emporter ou en livraison. Les prix affichés actuellement sont des valeurs de démonstration en francs CFA.
         </p>
       </section>
 

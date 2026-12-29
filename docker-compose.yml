@@ -54,7 +54,7 @@ services:
       REFRESH_TOKEN_TTL_SECONDS: "2592000"
       OTP_TTL_SECONDS: "300"
       OTP_MAX_ATTEMPTS: "5"
-      NODE_ENV: production
+      NODE_ENV: development
     ports:
       - "3000:3000"
     depends_on:
@@ -75,6 +75,22 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:3000
+        NEXT_PUBLIC_WHATSAPP_NUMBER: ${NEXT_PUBLIC_WHATSAPP_NUMBER:-}
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      NEXT_PUBLIC_API_URL: http://localhost:3000
+    ports:
+      - "3001:3001"
+    depends_on:
+      backend:
+        condition: service_healthy
 
 volumes:
   postgres_data:

@@ -13,6 +13,7 @@ import type {
 
 const adminProductInclude = {
   category: { select: { id: true, name: true, slug: true, isActive: true } },
+  images: { orderBy: { position: "asc" as const }, select: { id: true, url: true, position: true } },
   optionGroups: {
     orderBy: { position: "asc" as const },
     include: {
@@ -54,6 +55,7 @@ function productSnapshot(product: AdminProduct) {
     position: product.position,
     description: product.description,
     imageUrl: product.imageUrl,
+    images: product.images.map((image) => image.url),
   };
 }
 
@@ -165,12 +167,22 @@ export class CatalogAdminService {
   async createProduct(input: ProductCreateInput, actorStaffUserId: string) {
     return this.transaction(async (tx) => {
       await this.assertActiveCategory(tx, input.categoryId);
+      const { images, ...rest } = input;
+      const gallery = images ?? (input.imageUrl ? [input.imageUrl] : []);
+      const coverUrl = gallery[0] ?? input.imageUrl ?? null;
       const product = await tx.product.create({
         data: {
-          ...input,
+          ...rest,
           basePriceXof: BigInt(input.basePriceXof),
           description: input.description ?? null,
-          imageUrl: input.imageUrl ?? null,
+          imageUrl: coverUrl,
+          ...(gallery.length > 0
+            ? {
+                images: {
+                  create: gallery.map((url, position) => ({ url, position })),
+                },
+              }
+            : {}),
         },
         include: adminProductInclude,
       });
@@ -196,6 +208,13 @@ export class CatalogAdminService {
       if (!current) throw this.notFound("Product");
       if (input.categoryId) await this.assertActiveCategory(tx, input.categoryId);
 
+      const hasImages = input.images !== undefined;
+      const coverUrl = hasImages
+        ? (input.images![0] ?? null)
+        : input.imageUrl !== undefined
+          ? input.imageUrl
+          : undefined;
+
       const updated = await tx.product.update({
         where: { id },
         data: {
@@ -207,8 +226,16 @@ export class CatalogAdminService {
           ...(input.basePriceXof !== undefined ? { basePriceXof: BigInt(input.basePriceXof) } : {}),
           ...(input.position !== undefined ? { position: input.position } : {}),
           ...(input.description !== undefined ? { description: input.description } : {}),
-          ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
+          ...(coverUrl !== undefined ? { imageUrl: coverUrl } : {}),
           ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+          ...(hasImages
+            ? {
+                images: {
+                  deleteMany: {},
+                  create: input.images!.map((url, position) => ({ url, position })),
+                },
+              }
+            : {}),
         },
         include: adminProductInclude,
       });

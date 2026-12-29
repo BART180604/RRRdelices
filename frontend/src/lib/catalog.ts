@@ -21,6 +21,7 @@ export interface CatalogProduct {
   position: number;
   description: string | null;
   imageUrl: string | null;
+  images?: Array<{ id: string; url: string; position: number }>;
   category: Pick<CatalogCategory, 'id' | 'name' | 'slug'>;
   optionGroups?: Array<{
     id: string;
@@ -94,6 +95,12 @@ export function toMenuItem(product: CatalogProduct): MenuItem {
     tags: [],
     watermarkWord: product.category.name,
     image: product.imageUrl,
+    images:
+      product.images && product.images.length > 0
+        ? product.images.map((image) => image.url)
+        : product.imageUrl
+          ? [product.imageUrl]
+          : [],
     symbol: product.name.slice(0, 1).toLocaleUpperCase('fr-FR'),
     optionGroups,
   };

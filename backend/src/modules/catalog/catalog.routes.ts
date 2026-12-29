@@ -19,10 +19,12 @@ const slugParamsSchema = z.object({
 
 const listProductInclude = {
   category: { select: { id: true, name: true, slug: true } },
+  images: { orderBy: { position: "asc" as const }, select: { id: true, url: true, position: true } },
 } as const;
 
 const detailProductInclude = {
   category: { select: { id: true, name: true, slug: true } },
+  images: { orderBy: { position: "asc" as const }, select: { id: true, url: true, position: true } },
   optionGroups: {
     orderBy: { position: "asc" as const },
     include: {
@@ -44,10 +46,12 @@ function serializeProduct(product: {
   position: number;
   description: string | null;
   imageUrl: string | null;
+  images?: Array<{ id: string; url: string; position: number }>;
   category: { id: string; name: string; slug: string };
 }) {
   return {
     ...product,
+    images: product.images ?? (product.imageUrl ? [{ id: "cover", url: product.imageUrl, position: 0 }] : []),
     basePriceXof: product.basePriceXof.toString(),
     currencyCode: "XOF" as const,
   };

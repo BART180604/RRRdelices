@@ -57,6 +57,15 @@ const categoryFields = {
   isActive: z.boolean(),
 };
 
+const nonNullImageUrlSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(2048)
+  .refine(isAllowedImageReference);
+
+const imagesArraySchema = z.array(nonNullImageUrlSchema).max(6);
+
 const productFields = {
   categoryId: z.uuid(),
   name: nameSchema,
@@ -65,6 +74,7 @@ const productFields = {
   position: positionSchema,
   description: descriptionSchema,
   imageUrl: imageUrlSchema,
+  images: imagesArraySchema,
   isActive: z.boolean(),
 };
 
@@ -110,6 +120,7 @@ export const productCreateSchema = z
     position: productFields.position,
     description: productFields.description.optional(),
     imageUrl: productFields.imageUrl.optional(),
+    images: productFields.images.optional(),
   })
   .strict();
 

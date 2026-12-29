@@ -43,7 +43,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Quelles sont les zones et les frais de livraison ?',
-    a: 'Nous livrons dans les zones couvertes autour du restaurant [zones et frais exacts en XOF à confirmer]. Vous pouvez aussi retirer votre commande sur place sans frais.',
+    a: 'Nous livrons dans les zones couvertes autour du restaurant [zones et frais exacts en francs CFA à confirmer]. Vous pouvez aussi retirer votre commande sur place sans frais.',
   },
   {
     q: 'Quels moyens de paiement acceptez-vous ?',
@@ -531,7 +531,7 @@ export function SiteFooter() {
 
         <DiscoveryReveal className="mt-14 flex flex-col items-center justify-between gap-3 pt-4 text-xs text-white/65 sm:flex-row">
           <p>© {new Date().getFullYear()} Triple R Délices. Tous droits réservés.</p>
-          <p>Devise : XOF · Fuseau : Africa/Porto-Novo</p>
+          <p>Devise : franc CFA · Fuseau : Africa/Porto-Novo</p>
         </DiscoveryReveal>
       </div>
     </footer>

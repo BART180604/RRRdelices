@@ -240,7 +240,7 @@ export function TypographicHero() {
           transition={{ duration: 0.8, delay: 0.9 }}
           className="mt-5 font-serif text-sm italic text-white/80"
         >
-          À partir de 1 500 XOF (prix démo) · Commande sans compte
+          À partir de 1 500 francs CFA (prix démo) · Commande sans compte
         </motion.p>
 
         {/* Inlaid service modes strip */}

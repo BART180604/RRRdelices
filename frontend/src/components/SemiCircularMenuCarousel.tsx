@@ -42,6 +42,7 @@ export function SemiCircularMenuCarousel({ mode = 'landing' }: SemiCircularMenuC
   const isMenuPage = mode === 'menu-page';
   const [selectedCategory, setSelectedCategory] = useState<string>('Tout');
   const [activeIndex, setActiveIndex] = useState(0);
+  const [activePhotoIndex, setActivePhotoIndex] = useState(0);
   const [selectedOptionIds, setSelectedOptionIds] = useState<string[]>([]);
   const [qty, setQty] = useState(1);
   const [btnState, setBtnState] = useState<'idle' | 'adding' | 'done'>('idle');
@@ -80,6 +81,14 @@ export function SemiCircularMenuCarousel({ mode = 'landing' }: SemiCircularMenuC
     [productDetailQuery.data],
   );
   const theme = item?.theme ?? fallbackTheme;
+  const galleryImages = useMemo(() => {
+    if (!item) return [];
+    if (item.images && item.images.length > 0) return item.images;
+    return item.image ? [item.image] : [];
+  }, [item]);
+  const safePhotoIndex = galleryImages.length > 0 ? activePhotoIndex % galleryImages.length : 0;
+  const currentImage = galleryImages[safePhotoIndex] ?? null;
+  const hasMultiplePhotos = galleryImages.length > 1;
   const isFav = item ? favoriteIds.includes(item.id) : false;
   const optionGroups = detailedItem?.optionGroups ?? [];
   const selectedOptions = optionGroups.flatMap((group) =>
@@ -102,6 +111,7 @@ export function SemiCircularMenuCarousel({ mode = 'landing' }: SemiCircularMenuC
 
   useEffect(() => {
     setSelectedOptionIds([]);
+    setActivePhotoIndex(0);
     setQty(1);
   }, [item?.id]);
 
@@ -463,21 +473,79 @@ export function SemiCircularMenuCarousel({ mode = 'landing' }: SemiCircularMenuC
                   boxShadow: `0 32px 90px rgba(0,0,0,0.52), 0 0 70px ${theme.glow}`,
                 }}
               >
-                {item.image ? (
+                {currentImage ? (
                   <Image
-                    key={item.id}
-                    src={item.image}
-                    alt={item.name}
+                    key={`${item.id}-${safePhotoIndex}`}
+                    src={currentImage}
+                    alt={`${item.name}${hasMultiplePhotos ? ` — photo ${safePhotoIndex + 1}/${galleryImages.length}` : ''}`}
                     fill
                     priority
                     quality={95}
                     sizes="(max-width: 640px) 288px, (max-width: 1024px) 384px, 420px"
-                    className="animate-subtle-reveal object-cover transition-transform duration-700 ease-out group-hover:scale-110"
+                    className="animate-subtle-reveal object-cover transition-transform duration-700 ease-out group-hover:scale-105"
                   />
                 ) : (
                   <span className="flex h-full items-center justify-center font-serif text-8xl text-white/75">
                     {item.symbol}
                   </span>
+                )}
+                {hasMultiplePhotos && (
+                  <>
+                    <button
+                      type="button"
+                      aria-label="Photo précédente du plat"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        markInteraction();
+                        setActivePhotoIndex(
+                          (prev) => (prev - 1 + galleryImages.length) % galleryImages.length,
+                        );
+                      }}
+                      className="absolute left-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-black/45 text-white/90 opacity-80 backdrop-blur-md transition hover:scale-105 hover:bg-black/65 hover:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Photo suivante du plat"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        markInteraction();
+                        setActivePhotoIndex((prev) => (prev + 1) % galleryImages.length);
+                      }}
+                      className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-black/45 text-white/90 opacity-80 backdrop-blur-md transition hover:scale-105 hover:bg-black/65 hover:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                    <div
+                      className="absolute bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-white/20 bg-black/45 px-2.5 py-1.5 backdrop-blur-md"
+                      role="tablist"
+                      aria-label={`Photos de ${item.name}`}
+                    >
+                      {galleryImages.map((imgUrl, photoIdx) => {
+                        const isActivePhoto = photoIdx === safePhotoIndex;
+                        return (
+                          <button
+                            key={`${imgUrl}-${photoIdx}`}
+                            type="button"
+                            role="tab"
+                            aria-selected={isActivePhoto}
+                            aria-label={`Afficher la photo ${photoIdx + 1} sur ${galleryImages.length}`}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              markInteraction();
+                              setActivePhotoIndex(photoIdx);
+                            }}
+                            className={`h-2 rounded-full transition-all duration-300 ${
+                              isActivePhoto
+                                ? 'w-5 bg-[#FFE0B8]'
+                                : 'w-2 bg-white/45 hover:bg-white/80'
+                            }`}
+                          />
+                        );
+                      })}
+                    </div>
+                  </>
                 )}
               </div>
               {/* Floating favorite button on photo */}

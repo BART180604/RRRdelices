@@ -69,7 +69,6 @@ export default function LandingPage() {
 
           <div className="flex items-center gap-2">
             <ExpandingSearchBar dark />
-            <NavbarAccountMenu />
             <Link
               href="/cart"
               data-cart-target="true"
@@ -85,6 +84,7 @@ export default function LandingPage() {
                 {cartCount}
               </span>
             </Link>
+            <NavbarAccountMenu />
           </div>
         </div>
       </header>

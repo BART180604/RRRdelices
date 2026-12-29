@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { FormEvent } from "react";
+import type { ChangeEvent, FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Plus, RefreshCw, Save, Tags } from "lucide-react";
+import { ImagePlus, Loader2, Plus, RefreshCw, Save, Tags, Trash2, Upload } from "lucide-react";
 import { fetchStaffApi, StaffApiError } from "@/lib/staff-session";
+import { uploadCatalogImage } from "@/lib/cloudinary-upload";
 
 interface AdminCategory {
   id: string;
@@ -43,8 +44,41 @@ interface AdminProduct {
   isAvailable: boolean;
   position: number;
   description: string | null;
+  imageUrl: string | null;
+  images?: Array<{ id: string; url: string; position: number }>;
   category: Pick<AdminCategory, "id" | "name" | "slug" | "isActive">;
   optionGroups: AdminOptionGroup[];
+}
+
+const MAX_PRODUCT_IMAGES = 6;
+
+const LOCAL_GALLERY_IMAGES = [
+  { label: "Bissap", url: "/images/dish-bissap.jpg" },
+  { label: "Mangue", url: "/images/dish-mango.jpg" },
+  { label: "Chocolat", url: "/images/dish-chocolate.jpg" },
+  { label: "Myrtille", url: "/images/dish-blueberry.jpg" },
+  { label: "Matcha", url: "/images/dish-matcha.jpg" },
+  { label: "Festin", url: "/images/hero-feast.jpg" },
+] as const;
+
+const OPTION_GROUP_PRESETS = [
+  { label: "Accompagnement (optionnel)", name: "Accompagnement", min: 0, max: 2, required: false },
+  { label: "Accompagnement (obligatoire)", name: "Accompagnement", min: 1, max: 1, required: true },
+  { label: "Suppléments", name: "Suppléments", min: 0, max: 5, required: false },
+  { label: "Sans… (retraits)", name: "Retirer des ingrédients", min: 0, max: 5, required: false },
+  { label: "Taille / Portion", name: "Taille", min: 1, max: 1, required: true },
+] as const;
+
+function formatGroupRule(group: Pick<AdminOptionGroup, "minSelect" | "maxSelect" | "isRequired">): string {
+  const min = group.isRequired ? Math.max(1, group.minSelect) : group.minSelect;
+  const max = group.maxSelect;
+  if (group.isRequired) {
+    if (min === max) return `Obligatoire · ${min} choix`;
+    return `Obligatoire · ${min} à ${max} choix`;
+  }
+  if (min === 0 && max === 1) return "Optionnel · 1 choix max";
+  if (min === 0) return `Optionnel · jusqu’à ${max} choix`;
+  return `Optionnel · ${min} à ${max} choix`;
 }
 
 interface CatalogAdminPanelProps {
@@ -128,7 +162,13 @@ export function CatalogAdminPanel({
   const [productPosition, setProductPosition] = useState("0");
   const [productPrice, setProductPrice] = useState("");
   const [productDescription, setProductDescription] = useState("");
+  const [productImageUrl, setProductImageUrl] = useState("");
+  const [productImages, setProductImages] = useState<string[]>([]);
   const [productIsActive, setProductIsActive] = useState(true);
+  const [uploadRightsConfirmed, setUploadRightsConfirmed] = useState(false);
+  const [uploadNoPersonalData, setUploadNoPersonalData] = useState(false);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [imageUploadError, setImageUploadError] = useState<string | null>(null);
 
   const [newGroupName, setNewGroupName] = useState("");
   const [newGroupMin, setNewGroupMin] = useState("0");
@@ -170,7 +210,10 @@ export function CatalogAdminPanel({
       setProductPosition("0");
       setProductPrice("");
       setProductDescription("");
+      setProductImageUrl("");
+      setProductImages([]);
       setProductIsActive(true);
+      setImageUploadError(null);
       return;
     }
     setProductCategoryId(selectedProduct.categoryId);
@@ -179,7 +222,16 @@ export function CatalogAdminPanel({
     setProductPosition(String(selectedProduct.position));
     setProductPrice(selectedProduct.basePriceXof);
     setProductDescription(selectedProduct.description ?? "");
+    const existingGallery =
+      selectedProduct.images && selectedProduct.images.length > 0
+        ? selectedProduct.images.map((image) => image.url)
+        : selectedProduct.imageUrl
+          ? [selectedProduct.imageUrl]
+          : [];
+    setProductImages(existingGallery);
+    setProductImageUrl("");
     setProductIsActive(selectedProduct.isActive);
+    setImageUploadError(null);
   }, [selectedProduct]);
 
   useEffect(() => {
@@ -243,8 +295,51 @@ export function CatalogAdminPanel({
     });
   }
 
+  function addImageToGallery(url: string) {
+    const trimmed = url.trim();
+    if (!trimmed) return;
+    setImageUploadError(null);
+    setProductImages((current) => {
+      if (current.includes(trimmed)) return current;
+      if (current.length >= MAX_PRODUCT_IMAGES) {
+        setImageUploadError(`Maximum ${MAX_PRODUCT_IMAGES} images par plat.`);
+        return current;
+      }
+      return [...current, trimmed];
+    });
+  }
+
+  async function handleImageUpload(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (productImages.length >= MAX_PRODUCT_IMAGES) {
+      setImageUploadError(`Maximum ${MAX_PRODUCT_IMAGES} images par plat.`);
+      return;
+    }
+    setImageUploadError(null);
+    setIsUploadingImage(true);
+    try {
+      const result = await uploadCatalogImage(file, {
+        rightsConfirmed: uploadRightsConfirmed,
+        noPersonalDataConfirmed: uploadNoPersonalData,
+      });
+      addImageToGallery(result.secureUrl);
+      setNotice("Image ajoutée à la galerie. Pensez à enregistrer le produit.");
+    } catch (uploadError) {
+      setImageUploadError(
+        uploadError instanceof Error
+          ? uploadError.message
+          : "Échec de l’import de l’image.",
+      );
+    } finally {
+      setIsUploadingImage(false);
+    }
+  }
+
   function submitProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const gallery = productImages;
     const body = {
       categoryId: productCategoryId,
       name: productName.trim(),
@@ -252,6 +347,8 @@ export function CatalogAdminPanel({
       basePriceXof: productPrice,
       position: Number(productPosition),
       description: productDescription.trim() || null,
+      imageUrl: gallery[0] ?? null,
+      images: gallery,
       ...(selectedProduct && selectedProduct.isActive !== productIsActive
         ? { isActive: productIsActive }
         : {}),
@@ -276,6 +373,8 @@ export function CatalogAdminPanel({
         setProductPosition("0");
         setProductPrice("");
         setProductDescription("");
+        setProductImageUrl("");
+        setProductImages([]);
       }
     });
   }
@@ -624,21 +723,40 @@ export function CatalogAdminPanel({
                     key={product.id}
                     type="button"
                     onClick={() => setSelectedProductId(product.id)}
-                    className={`rounded-xl border p-3 text-left transition ${product.id === selectedProductId ? "border-[#FFE0B8]/35 bg-[#FFE0B8]/[0.07]" : "border-white/10 bg-black/10 hover:bg-white/[0.04]"}`}
+                    className={`flex items-center gap-3 rounded-xl border p-3 text-left transition ${product.id === selectedProductId ? "border-[#FFE0B8]/35 bg-[#FFE0B8]/[0.07]" : "border-white/10 bg-black/10 hover:bg-white/[0.04]"}`}
                   >
-                    <span className="block truncate text-xs font-bold">
-                      {product.name}
-                    </span>
-                    <span className="mt-1 flex flex-wrap items-center gap-2 text-[9px] text-white/50">
-                      {product.category.name}
-                      <span>{product.basePriceXof} XOF</span>
-                      {!product.isActive && (
-                        <span className="text-amber-100">Masqué</span>
+                    <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-white/10 bg-black/25">
+                      {product.imageUrl ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={product.imageUrl}
+                          alt={product.name}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-white/25">
+                          <ImagePlus className="h-4 w-4" />
+                        </div>
                       )}
-                      {product.isActive && !product.isAvailable && (
-                        <span className="text-amber-100">Indisponible</span>
-                      )}
-                    </span>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <span className="block truncate text-xs font-bold">
+                        {product.name}
+                      </span>
+                      <span className="mt-1 flex flex-wrap items-center gap-2 text-[9px] text-white/50">
+                        {product.category.name}
+                        <span>{product.basePriceXof} franc CFA</span>
+                        {!product.isActive && (
+                          <span className="text-amber-100">Masqué</span>
+                        )}
+                        {product.isActive && !product.isAvailable && (
+                          <span className="text-amber-100">Indisponible</span>
+                        )}
+                        {!product.imageUrl && (
+                          <span className="text-amber-200/75">Sans photo</span>
+                        )}
+                      </span>
+                    </div>
                   </button>
                 ))}
                 {products.length === 0 && (
@@ -692,7 +810,7 @@ export function CatalogAdminPanel({
                   </label>
                   <label className="block space-y-1">
                     <span className="text-[10px] text-white/55">
-                      Prix entier en XOF
+                      Prix entier en francs CFA
                     </span>
                     <input
                       required
@@ -745,6 +863,179 @@ export function CatalogAdminPanel({
                     className="w-full resize-y rounded-xl border border-white/10 bg-black/15 px-3 py-2.5 text-xs outline-none focus:border-[#FFE0B8]/40"
                   />
                 </label>
+
+                <div className="space-y-3 rounded-2xl border border-white/10 bg-black/15 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-[10px] font-bold tracking-[0.14em] text-[#FFE0B8] uppercase">
+                        Galerie du plat · {productImages.length}/{MAX_PRODUCT_IMAGES}
+                      </p>
+                      <p className="text-[10px] text-white/50">
+                        La 1re image sert de couverture dans l’arc du carrousel. Les suivantes s’affichent en sélecteur photo sur le plat actif.
+                      </p>
+                    </div>
+                  </div>
+
+                  {productImages.length > 0 ? (
+                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                      {productImages.map((imgUrl, index) => (
+                        <div
+                          key={`${imgUrl}-${index}`}
+                          className={`group relative overflow-hidden rounded-xl border bg-black/30 ${
+                            index === 0 ? "border-[#FFE0B8]/60" : "border-white/10"
+                          }`}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={imgUrl}
+                            alt={`${productName || "Plat"} ${index + 1}`}
+                            className="h-24 w-full object-cover"
+                          />
+                          {index === 0 && (
+                            <span className="absolute left-1.5 top-1.5 rounded-full bg-[#FFE0B8] px-2 py-0.5 text-[8px] font-extrabold text-[#2E140B]">
+                              Couverture
+                            </span>
+                          )}
+                          <div className="flex items-center justify-between gap-1 bg-black/65 px-2 py-1 text-[9px]">
+                            {index > 0 ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setProductImages((current) => {
+                                    const next = current.filter((u) => u !== imgUrl);
+                                    return [imgUrl, ...next];
+                                  })
+                                }
+                                className="text-[#FFE0B8] hover:underline"
+                              >
+                                Couverture
+                              </button>
+                            ) : (
+                              <span className="text-white/45">#1</span>
+                            )}
+                            <button
+                              type="button"
+                              aria-label={`Retirer l’image ${index + 1}`}
+                              onClick={() =>
+                                setProductImages((current) =>
+                                  current.filter((_, i) => i !== index),
+                                )
+                              }
+                              className="text-red-200/80 hover:text-red-100"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="flex h-20 items-center justify-center gap-2 rounded-xl border border-dashed border-white/15 text-[10px] text-white/40">
+                      <ImagePlus className="h-4 w-4" /> Aucune image pour ce plat
+                    </div>
+                  )}
+
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <input
+                      type="text"
+                      maxLength={2048}
+                      value={productImageUrl}
+                      onChange={(event) => setProductImageUrl(event.target.value)}
+                      placeholder="/images/dish-mango.jpg ou URL Cloudinary HTTPS"
+                      className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-xs outline-none focus:border-[#FFE0B8]/40"
+                    />
+                    <button
+                      type="button"
+                      disabled={
+                        !productImageUrl.trim() ||
+                        productImages.length >= MAX_PRODUCT_IMAGES
+                      }
+                      onClick={() => {
+                        addImageToGallery(productImageUrl);
+                        setProductImageUrl("");
+                      }}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-full border border-white/15 px-3.5 py-2 text-[10px] font-bold text-white/85 hover:bg-white/10 disabled:opacity-40"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> Ajouter l’URL
+                    </button>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <span className="block text-[9px] text-white/45">
+                      Ajout rapide (galerie locale)
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {LOCAL_GALLERY_IMAGES.map((img) => {
+                        const selected = productImages.includes(img.url);
+                        return (
+                          <button
+                            key={img.url}
+                            type="button"
+                            onClick={() => addImageToGallery(img.url)}
+                            className={`flex items-center gap-1.5 rounded-lg border p-1 pr-2 text-[9px] transition ${
+                              selected
+                                ? "border-[#FFE0B8]/60 bg-[#FFE0B8]/15 text-[#FFE0B8]"
+                                : "border-white/10 bg-white/[0.03] text-white/65 hover:bg-white/10"
+                            }`}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={img.url}
+                              alt={img.label}
+                              className="h-6 w-6 rounded object-cover"
+                            />
+                            {img.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 border-t border-white/10 pt-3">
+                    <div className="flex flex-wrap gap-3 text-[10px] text-white/65">
+                      <label className="flex items-center gap-1.5">
+                        <input
+                          type="checkbox"
+                          checked={uploadRightsConfirmed}
+                          onChange={(event) =>
+                            setUploadRightsConfirmed(event.target.checked)
+                          }
+                        />
+                        Droits d’utilisation confirmés
+                      </label>
+                      <label className="flex items-center gap-1.5">
+                        <input
+                          type="checkbox"
+                          checked={uploadNoPersonalData}
+                          onChange={(event) =>
+                            setUploadNoPersonalData(event.target.checked)
+                          }
+                        />
+                        Aucune donnée personnelle visible
+                      </label>
+                    </div>
+                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-3.5 py-2 text-[10px] font-bold text-white/80 transition hover:bg-white/10">
+                      {isUploadingImage ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Upload className="h-3.5 w-3.5" />
+                      )}
+                      {isUploadingImage ? "Envoi en cours…" : "Importer une image"}
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        disabled={isUploadingImage}
+                        onChange={(event) => void handleImageUpload(event)}
+                        className="sr-only"
+                      />
+                    </label>
+                    {imageUploadError && (
+                      <p role="alert" className="text-[10px] text-red-200">
+                        {imageUploadError}
+                      </p>
+                    )}
+                  </div>
+                </div>
                 {selectedProduct && (
                   <div className="flex flex-wrap gap-4 text-xs text-white/70">
                     <label className="flex items-center gap-2">
@@ -807,10 +1098,32 @@ export function CatalogAdminPanel({
 
           {selectedProduct && (
             <section className="space-y-5 rounded-[2rem] border border-white/10 bg-white/[0.04] p-5 sm:p-6">
-              <SectionHeading
-                eyebrow="Personnalisation"
-                title={`Options · ${selectedProduct.name}`}
-              />
+              <div className="space-y-2">
+                <SectionHeading
+                  eyebrow="Personnalisation · accompagnements, retraits & suppléments"
+                  title={`Options · ${selectedProduct.name}`}
+                />
+                <p className="text-[11px] text-white/55">
+                  Définissez ici les accompagnements, suppléments payants ou retraits d’ingrédients (« Sans oignon », etc.). Mettez <strong className="text-white/80">0 franc CFA</strong> pour un choix inclus ou gratuit.
+                </p>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {OPTION_GROUP_PRESETS.map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => {
+                        setNewGroupName(preset.name);
+                        setNewGroupMin(String(preset.min));
+                        setNewGroupMax(String(preset.max));
+                        setNewGroupRequired(preset.required);
+                      }}
+                      className="rounded-full border border-[#FFE0B8]/25 bg-[#FFE0B8]/[0.06] px-3 py-1.5 text-[10px] font-semibold text-[#FFE0B8] transition hover:bg-[#FFE0B8]/15"
+                    >
+                      + {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
               <form
                 onSubmit={submitOptionGroup}
@@ -878,6 +1191,20 @@ export function CatalogAdminPanel({
                     key={group.id}
                     className="space-y-4 rounded-2xl border border-white/10 bg-black/10 p-4"
                   >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-white/90">
+                        {group.name}
+                      </span>
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 text-[9px] font-semibold ${
+                          group.isRequired
+                            ? "border-[#FFE0B8]/35 bg-[#FFE0B8]/10 text-[#FFE0B8]"
+                            : "border-white/15 bg-white/[0.04] text-white/60"
+                        }`}
+                      >
+                        {formatGroupRule(group)}
+                      </span>
+                    </div>
                     <form
                       onSubmit={(event) => submitGroup(group, event)}
                       className="grid gap-2 sm:grid-cols-2"
@@ -976,7 +1303,7 @@ export function CatalogAdminPanel({
                           </label>
                           <label className="block space-y-1">
                             <span className="text-[9px] text-white/45">
-                              Supplément XOF
+                              Supplément (francs CFA)
                             </span>
                             <input
                               name="priceDeltaXof"
@@ -1076,7 +1403,7 @@ export function CatalogAdminPanel({
                               },
                             }))
                           }
-                          aria-label="Supplément XOF de la nouvelle option"
+                          aria-label="Supplément en francs CFA de la nouvelle option"
                           className="rounded-lg border border-white/10 bg-black/15 px-2.5 py-2 text-[10px]"
                         />
                         <input

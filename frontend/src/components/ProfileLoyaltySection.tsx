@@ -127,9 +127,9 @@ export function ProfileLoyaltySection() {
         </span>
         {data.rules && (
           <span className="text-white/60">
-            {data.rules.xofPerPoint.toLocaleString('fr-FR')} XOF = 1 pt ·{' '}
+            {data.rules.xofPerPoint.toLocaleString('fr-FR')} francs CFA = 1 pt ·{' '}
             {data.rules.minRedeemPoints} pts ={' '}
-            {data.rules.minRedeemDiscountXof.toLocaleString('fr-FR')} XOF
+            {data.rules.minRedeemDiscountXof.toLocaleString('fr-FR')} francs CFA
           </span>
         )}
       </div>

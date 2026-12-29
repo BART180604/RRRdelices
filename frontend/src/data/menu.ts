@@ -37,6 +37,7 @@ export interface MenuItem {
   tags: MenuHighlightTag[];
   watermarkWord: string;
   image: string | null;
+  images?: string[];
   symbol: string;
   optionGroups?: MenuOptionGroup[];
 }
@@ -293,7 +294,7 @@ export const MENU_ITEMS: MenuItem[] = [
 export const FEATURED_ITEMS = MENU_ITEMS.filter((item) => item.featured);
 
 export function formatXof(amount: bigint): string {
-  return `${amount.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} XOF`;
+  return `${amount.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} franc CFA`;
 }
 
 export function getMenuItemBySlug(slug: string): MenuItem | undefined {

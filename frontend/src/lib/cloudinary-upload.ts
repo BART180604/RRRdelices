@@ -1,4 +1,5 @@
 import { getAccessToken } from "./auth-session";
+import { getStaffAccessToken } from "./staff-session";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
 
@@ -31,7 +32,7 @@ export async function uploadCatalogImage(
     );
   }
 
-  const accessToken = getAccessToken();
+  const accessToken = getStaffAccessToken() ?? getAccessToken();
   if (!accessToken) {
     throw new Error("Connectez-vous avec un compte du personnel autorisé.");
   }

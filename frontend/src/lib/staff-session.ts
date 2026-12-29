@@ -34,6 +34,10 @@ export class StaffApiError extends Error {
 
 let staffAccessToken: string | null = null;
 
+export function getStaffAccessToken(): string | null {
+  return staffAccessToken;
+}
+
 export async function fetchStaffApi<T>(
   path: string,
   init: RequestInit = {},

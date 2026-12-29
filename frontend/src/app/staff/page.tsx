@@ -1142,7 +1142,7 @@ export default function StaffOperationsPage() {
                                                   required
                                                   pattern="[1-9][0-9]*"
                                                   inputMode="numeric"
-                                                  placeholder="Montant XOF"
+                                                  placeholder="Montant (francs CFA)"
                                                   className="rounded-xl border border-white/10 bg-black/15 px-3 py-2 text-[10px] outline-none focus:border-[#FFE0B8]/40"
                                                 />
                                                 <input
@@ -1204,7 +1204,7 @@ export default function StaffOperationsPage() {
                                     className="space-y-3 rounded-2xl border border-white/10 bg-black/10 p-4"
                                   >
                                     <h5 className="text-[10px] font-bold tracking-[0.13em] text-white/65 uppercase">
-                                      Nouvelle tentative · saisie manuelle
+                                      Enregistrer un nouvel encaissement
                                     </h5>
                                     <p className="text-[10px] leading-relaxed text-white/45">
                                       La création d’une tentative ne confirme
@@ -1220,7 +1220,7 @@ export default function StaffOperationsPage() {
                                         required
                                         pattern="[1-9][0-9]*"
                                         inputMode="numeric"
-                                        placeholder="Montant entier en XOF"
+                                        placeholder="Montant en francs CFA"
                                         className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-xs outline-none focus:border-[#FFE0B8]/40"
                                       />
                                       <select
