@@ -5,6 +5,7 @@ import '../../core/api/api_client.dart';
 import '../../core/auth/auth_controller.dart';
 import '../../core/auth/staff_profile.dart';
 import '../../theme/app_theme.dart';
+import '../operations/catalog_admin_screen.dart';
 import '../operations/deliveries_screen.dart';
 import '../operations/waste_screen.dart';
 import 'order_detail_screen.dart';
@@ -39,6 +40,15 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'Catalogue',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const CatalogAdminScreen(),
+              ),
+            ),
+            icon: const Icon(Icons.restaurant_menu_outlined),
+          ),
           if (widget.profile.canReadWaste || widget.profile.canRecordWaste)
             IconButton(
               tooltip: 'Invendus et pertes',
