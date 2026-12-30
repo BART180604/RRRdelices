@@ -219,9 +219,13 @@ class _MemoryTokenStore implements TokenStore {
   Future<String?> readRefreshToken() async => 'test-refresh-token';
 
   @override
+  Future<String?> readSessionKind() async => 'staff';
+
+  @override
   Future<void> saveTokens({
     required String accessToken,
     required String refreshToken,
+    required String sessionKind,
   }) async {}
 
   @override

@@ -98,10 +98,11 @@ void main() {
 }
 
 class _MemoryTokenStore implements TokenStore {
-  _MemoryTokenStore({this.accessToken, this.refreshToken});
+  _MemoryTokenStore({this.accessToken, this.refreshToken, this.sessionKind = 'staff'});
 
   String? accessToken;
   String? refreshToken;
+  String? sessionKind;
 
   @override
   Future<String?> readAccessToken() async => accessToken;
@@ -110,17 +111,23 @@ class _MemoryTokenStore implements TokenStore {
   Future<String?> readRefreshToken() async => refreshToken;
 
   @override
+  Future<String?> readSessionKind() async => sessionKind;
+
+  @override
   Future<void> saveTokens({
     required String accessToken,
     required String refreshToken,
+    required String sessionKind,
   }) async {
     this.accessToken = accessToken;
     this.refreshToken = refreshToken;
+    this.sessionKind = sessionKind;
   }
 
   @override
   Future<void> clear() async {
     accessToken = null;
     refreshToken = null;
+    sessionKind = null;
   }
 }

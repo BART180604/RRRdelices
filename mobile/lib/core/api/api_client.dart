@@ -36,13 +36,19 @@ class ApiClient {
 
   void Function()? onSessionExpired;
 
-  Future<Map<String, Object?>> getMap(String path) async {
-    final response = await _request('GET', path);
+  Future<Map<String, Object?>> getMap(
+    String path, {
+    bool authenticated = true,
+  }) async {
+    final response = await _request('GET', path, authenticated: authenticated);
     return _decodeObject(response);
   }
 
-  Future<List<Object?>> getList(String path) async {
-    final response = await _request('GET', path);
+  Future<List<Object?>> getList(
+    String path, {
+    bool authenticated = true,
+  }) async {
+    final response = await _request('GET', path, authenticated: authenticated);
     final decoded = _decodeResponse(response);
     if (decoded is! List) {
       throw const ApiException(
@@ -185,9 +191,11 @@ class ApiClient {
         message: 'Le serveur n’a pas renouvelé la session mobile.',
       );
     }
+    final kind = await _tokenStore.readSessionKind() ?? 'staff';
     await _tokenStore.saveTokens(
       accessToken: accessToken,
       refreshToken: nextRefreshToken,
+      sessionKind: kind,
     );
     return true;
   }
@@ -220,6 +228,11 @@ class ApiClient {
       throw const ApiException(
         code: 'NETWORK_TIMEOUT',
         message: 'Le serveur met trop de temps à répondre.',
+      );
+    } catch (_) {
+      throw const ApiException(
+        code: 'NETWORK_ERROR',
+        message: 'Impossible de joindre le serveur. Vérifiez la connexion.',
       );
     }
   }
